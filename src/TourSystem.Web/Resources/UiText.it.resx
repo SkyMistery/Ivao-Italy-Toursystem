@@ -156,4 +156,118 @@
   <data name="Import_KindUnchanged" xml:space="preserve">
     <value>invariata</value>
   </data>
+  <data name="Nav_Tours" xml:space="preserve">
+    <value>Tour</value>
+  </data>
+  <data name="Tours_Title" xml:space="preserve">
+    <value>Tour</value>
+  </data>
+  <data name="Tours_Empty" xml:space="preserve">
+    <value>Ancora nessun tour.</value>
+  </data>
+  <data name="Tours_Season" xml:space="preserve">
+    <value>stagione</value>
+  </data>
+  <data name="Tours_Slug" xml:space="preserve">
+    <value>slug</value>
+  </data>
+  <data name="Tours_Name" xml:space="preserve">
+    <value>nome</value>
+  </data>
+  <data name="Tours_Status" xml:space="preserve">
+    <value>stato</value>
+  </data>
+  <data name="Tours_Legs" xml:space="preserve">
+    <value>leg</value>
+  </data>
+  <data name="TourLegs_Back" xml:space="preserve">
+    <value>← tutti i tour</value>
+  </data>
+  <data name="TourLegs_Total" xml:space="preserve">
+    <value>{0} NM in tutto</value>
+  </data>
+  <data name="TourLegs_Route" xml:space="preserve">
+    <value>rotta</value>
+  </data>
+  <data name="TourLegs_LegTitle" xml:space="preserve">
+    <value>titolo</value>
+  </data>
+  <data name="TourLegs_Distance" xml:space="preserve">
+    <value>distanza</value>
+  </data>
+  <data name="TourLegs_Points" xml:space="preserve">
+    <value>punti</value>
+  </data>
+  <data name="TourLegs_State" xml:space="preserve">
+    <value>stato</value>
+  </data>
+  <data name="TourLegs_Active" xml:space="preserve">
+    <value>volabile</value>
+  </data>
+  <data name="TourLegs_Retired" xml:space="preserve">
+    <value>ritirata</value>
+  </data>
+  <data name="Leg_Title" xml:space="preserve">
+    <value>Leg {0}</value>
+  </data>
+  <data name="Leg_NotFound" xml:space="preserve">
+    <value>Questa leg non esiste più</value>
+  </data>
+  <data name="Leg_Heading" xml:space="preserve">
+    <value>{0} · leg {1}</value>
+  </data>
+  <data name="Leg_BackToTour" xml:space="preserve">
+    <value>← torna a {0}</value>
+  </data>
+  <data name="Leg_AlreadyFlown" xml:space="preserve">
+    <value>Qualcuno ha già volato questa leg. Quello che cambi qui non cambia il suo report, ma cambia quello che leggerà il prossimo pilota.</value>
+  </data>
+  <data name="Leg_Saved" xml:space="preserve">
+    <value>Salvata.</value>
+  </data>
+  <data name="Leg_FieldTitle" xml:space="preserve">
+    <value>Titolo</value>
+  </data>
+  <data name="Leg_FieldDep" xml:space="preserve">
+    <value>Da</value>
+  </data>
+  <data name="Leg_FieldArr" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="Leg_FieldDistance" xml:space="preserve">
+    <value>Distanza</value>
+  </data>
+  <data name="Leg_DistanceComputed" xml:space="preserve">
+    <value>calcolata dai due aeroporti</value>
+  </data>
+  <data name="Leg_FieldRoute" xml:space="preserve">
+    <value>Rotta prescritta</value>
+  </data>
+  <data name="Leg_FieldWindowFrom" xml:space="preserve">
+    <value>Volabile dal</value>
+  </data>
+  <data name="Leg_FieldWindowTo" xml:space="preserve">
+    <value>Volabile fino al</value>
+  </data>
+  <data name="Leg_FieldPoints" xml:space="preserve">
+    <value>Punti</value>
+  </data>
+  <data name="Leg_FieldNotes" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Leg_FieldActive" xml:space="preserve">
+    <value>Volabile</value>
+  </data>
+  <data name="Leg_ActiveHelp" xml:space="preserve">
+    <value>Togliendo la spunta la leg viene ritirata: nessuno può più volarla, e i report già inviati restano dove sono.</value>
+  </data>
+  <data name="Leg_FieldReason" xml:space="preserve">
+    <value>Perché</value>
+  </data>
+  <data name="Leg_ReasonHelp" xml:space="preserve">
+    <value>Il tour è pubblicato, quindi ogni modifica viene scritta nella storia della leg con questo motivo.</value>
+  </data>
+  <data name="Leg_Save" xml:space="preserve">
+    <value>Salva</value>
+  </data>
 </root>

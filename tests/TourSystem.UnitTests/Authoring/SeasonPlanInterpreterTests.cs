@@ -227,6 +227,20 @@ public sealed class SeasonPlanInterpreterTests
     }
 
     [Fact]
+    public void UnaFinestraTuttaDopoLaFineDelTourNonEVolabileDaNessuno()
+    {
+        // Il controllo guardava solo "prima dell'inizio" e "dopo la fine",
+        // ciascuno sul proprio estremo: una finestra INTERAMENTE successiva
+        // passava. Trovato dal test gemello sul form di modifica.
+        var esito = Interpreta(
+            tours: [Tour("t", starts: "2027-01-01", ends: "2027-01-31")],
+            legs: [Leg("t", "1", from: "2027-06-01", to: "2027-06-30")]);
+
+        Assert.Contains(esito.Issues, i =>
+            i.Message.Contains("esce dal periodo del tour", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void UnaManovraNonDefinitaNonSiInventa()
     {
         var esito = Interpreta(

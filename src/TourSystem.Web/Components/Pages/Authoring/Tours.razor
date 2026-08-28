@@ -1,0 +1,71 @@
+@page "/staff/tours"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = TourSystemRoles.TourManager)]
+
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authorization
+@using TourSystem.Infrastructure.Persistence
+
+@inject IStringLocalizer<UiText> T
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>@T["Tours_Title"]</PageTitle>
+
+<h1>@T["Tours_Title"]</h1>
+
+@if (_righe is null)
+{
+    <p role="status">@T["Import_Working"]</p>
+}
+else if (_righe.Count == 0)
+{
+    <p class="lede">@T["Tours_Empty"] <a href="/staff/seasons/import">@T["Nav_Import"]</a></p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>@T["Tours_Season"]</th>
+                <th>@T["Tours_Slug"]</th>
+                <th>@T["Tours_Name"]</th>
+                <th>@T["Tours_Status"]</th>
+                <th>@T["Tours_Legs"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in _righe)
+            {
+                <tr>
+                    <td>@r.Anno</td>
+                    <td><a href="/staff/tours/@r.Slug"><code>@r.Slug</code></a></td>
+                    <td>@r.Nome</td>
+                    <td>@r.Stato</td>
+                    <td>@r.Leg</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private sealed record Riga(short Anno, string Slug, string Nome, string Stato, int Leg);
+
+    private List<Riga>? _righe;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Uno scope per operazione: il DbContext non deve vivere quanto il circuito.
+        await using var scope = Scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+
+        _righe = await db.Tours
+            .Join(db.Seasons, t => t.SeasonId, s => s.Id, (t, s) => new { t, s })
+            .OrderByDescending(x => x.s.Year).ThenBy(x => x.t.Slug)
+            .Select(x => new Riga(
+                x.s.Year, x.t.Slug, x.t.Name, x.t.Status,
+                db.Legs.Count(l => l.TourId == x.t.Id)))
+            .ToListAsync();
+    }
+}

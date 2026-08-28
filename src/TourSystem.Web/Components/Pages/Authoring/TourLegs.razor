@@ -1,0 +1,97 @@
+@page "/staff/tours/{Slug}"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = TourSystemRoles.TourManager)]
+
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authorization
+@using TourSystem.Infrastructure.Persistence
+
+@inject IStringLocalizer<UiText> T
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>@Slug</PageTitle>
+
+<h1>@Slug</h1>
+
+@if (_tour is not null)
+{
+    <p class="lede">
+        @_tour.Nome — @_tour.Stato — @_tour.Dal … @_tour.Al
+        @if (_totale > 0)
+        {
+            <text> · @T["TourLegs_Total", _totale.ToString("0.#")]</text>
+        }
+    </p>
+}
+
+<p><a href="/staff/tours">@T["TourLegs_Back"]</a></p>
+
+@if (_legs is not null)
+{
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>@T["TourLegs_Route"]</th>
+                <th>@T["TourLegs_LegTitle"]</th>
+                <th>@T["TourLegs_Distance"]</th>
+                <th>@T["TourLegs_Points"]</th>
+                <th>@T["TourLegs_State"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var l in _legs)
+            {
+                <tr class="@(l.Attiva ? "" : "missing")">
+                    <td><a href="/staff/legs/@l.Id">@l.Numero</a></td>
+                    <td><code>@l.Dep–@l.Arr</code></td>
+                    <td>@l.Titolo</td>
+                    <td>@(l.Miglia is { } m ? $"{m:0.#} NM" : "—")</td>
+                    <td>@l.Punti</td>
+                    <td>@(l.Attiva ? T["TourLegs_Active"] : T["TourLegs_Retired"])</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private sealed record Riga(int Id, int Numero, string Dep, string Arr, string? Titolo,
+        decimal? Miglia, int Punti, bool Attiva);
+
+    private sealed record Testata(string Nome, string Stato, DateOnly Dal, DateOnly Al);
+
+    private List<Riga>? _legs;
+    private Testata? _tour;
+    private decimal _totale;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+
+        var tour = await db.Tours.SingleOrDefaultAsync(t => t.Slug == Slug);
+        if (tour is null)
+        {
+            _legs = [];
+            return;
+        }
+
+        _tour = new Testata(tour.Name, tour.Status, tour.StartsOn, tour.EndsOn);
+
+        _legs = await db.Legs
+            .Where(l => l.TourId == tour.Id)
+            .OrderBy(l => l.LegNo)
+            .Select(l => new Riga(l.Id, l.LegNo, l.DepIcao, l.ArrIcao, l.Title,
+                l.DistanceNm, l.Points, l.IsActive))
+            .ToListAsync();
+
+        // Le miglia contano solo se la leg e' ancora volabile: e' la stessa
+        // somma che decide il completamento a distanza (ADR-043).
+        _totale = _legs.Where(l => l.Attiva).Sum(l => l.Miglia ?? 0);
+    }
+}

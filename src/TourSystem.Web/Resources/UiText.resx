@@ -156,4 +156,118 @@
   <data name="Import_KindUnchanged" xml:space="preserve">
     <value>unchanged</value>
   </data>
+  <data name="Nav_Tours" xml:space="preserve">
+    <value>Tours</value>
+  </data>
+  <data name="Tours_Title" xml:space="preserve">
+    <value>Tours</value>
+  </data>
+  <data name="Tours_Empty" xml:space="preserve">
+    <value>No tours yet.</value>
+  </data>
+  <data name="Tours_Season" xml:space="preserve">
+    <value>season</value>
+  </data>
+  <data name="Tours_Slug" xml:space="preserve">
+    <value>slug</value>
+  </data>
+  <data name="Tours_Name" xml:space="preserve">
+    <value>name</value>
+  </data>
+  <data name="Tours_Status" xml:space="preserve">
+    <value>status</value>
+  </data>
+  <data name="Tours_Legs" xml:space="preserve">
+    <value>legs</value>
+  </data>
+  <data name="TourLegs_Back" xml:space="preserve">
+    <value>← all tours</value>
+  </data>
+  <data name="TourLegs_Total" xml:space="preserve">
+    <value>{0} NM in total</value>
+  </data>
+  <data name="TourLegs_Route" xml:space="preserve">
+    <value>route</value>
+  </data>
+  <data name="TourLegs_LegTitle" xml:space="preserve">
+    <value>title</value>
+  </data>
+  <data name="TourLegs_Distance" xml:space="preserve">
+    <value>distance</value>
+  </data>
+  <data name="TourLegs_Points" xml:space="preserve">
+    <value>points</value>
+  </data>
+  <data name="TourLegs_State" xml:space="preserve">
+    <value>state</value>
+  </data>
+  <data name="TourLegs_Active" xml:space="preserve">
+    <value>flyable</value>
+  </data>
+  <data name="TourLegs_Retired" xml:space="preserve">
+    <value>retired</value>
+  </data>
+  <data name="Leg_Title" xml:space="preserve">
+    <value>Leg {0}</value>
+  </data>
+  <data name="Leg_NotFound" xml:space="preserve">
+    <value>This leg no longer exists</value>
+  </data>
+  <data name="Leg_Heading" xml:space="preserve">
+    <value>{0} · leg {1}</value>
+  </data>
+  <data name="Leg_BackToTour" xml:space="preserve">
+    <value>← back to {0}</value>
+  </data>
+  <data name="Leg_AlreadyFlown" xml:space="preserve">
+    <value>Somebody has already flown this leg. What you change here does not change their report, but it does change what the next pilot reads.</value>
+  </data>
+  <data name="Leg_Saved" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
+  <data name="Leg_FieldTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Leg_FieldDep" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Leg_FieldArr" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="Leg_FieldDistance" xml:space="preserve">
+    <value>Distance</value>
+  </data>
+  <data name="Leg_DistanceComputed" xml:space="preserve">
+    <value>computed from the two airports</value>
+  </data>
+  <data name="Leg_FieldRoute" xml:space="preserve">
+    <value>Prescribed route</value>
+  </data>
+  <data name="Leg_FieldWindowFrom" xml:space="preserve">
+    <value>Flyable from</value>
+  </data>
+  <data name="Leg_FieldWindowTo" xml:space="preserve">
+    <value>Flyable until</value>
+  </data>
+  <data name="Leg_FieldPoints" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="Leg_FieldNotes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="Leg_FieldActive" xml:space="preserve">
+    <value>Flyable</value>
+  </data>
+  <data name="Leg_ActiveHelp" xml:space="preserve">
+    <value>Unticking retires the leg: nobody can fly it any more, and the reports already filed stay where they are.</value>
+  </data>
+  <data name="Leg_FieldReason" xml:space="preserve">
+    <value>Why</value>
+  </data>
+  <data name="Leg_ReasonHelp" xml:space="preserve">
+    <value>The tour is published, so every change is written into the leg's history with this reason.</value>
+  </data>
+  <data name="Leg_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
 </root>

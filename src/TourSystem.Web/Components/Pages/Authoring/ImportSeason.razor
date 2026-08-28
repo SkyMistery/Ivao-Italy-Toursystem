@@ -9,9 +9,7 @@
 @using TourSystem.Infrastructure.Authoring
 
 @inject IStringLocalizer<UiText> T
-@inject SeasonPlanInterpreter Interpreter
-@inject SeasonDiffCalculator Differ
-@inject SeasonImporter Importer
+@inject IServiceScopeFactory Scopes
 @inject DivisionOptions Division
 
 <PageTitle>@T["Import_Title"]</PageTitle>
@@ -208,14 +206,21 @@
             buffer.Position = 0;
 
             var workbook = SeasonWorkbookReader.Read(buffer);
-            var result = Interpreter.Interpret(workbook, Division.Code);
+
+            // Uno scope per operazione: in Blazor Server un servizio scoped vive
+            // quanto il circuito, e un DbContext lungo cosi' accumula stato.
+            await using var scope = Scopes.CreateAsyncScope();
+            var interpreter = scope.ServiceProvider.GetRequiredService<SeasonPlanInterpreter>();
+
+            var result = interpreter.Interpret(workbook, Division.Code);
 
             _issues = result.Issues;
             _plan = result.Plan;
 
             if (_plan is not null)
             {
-                _diff = await Differ.CompareAsync(_plan, CancellationToken.None);
+                var differ = scope.ServiceProvider.GetRequiredService<SeasonDiffCalculator>();
+                _diff = await differ.CompareAsync(_plan, CancellationToken.None);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException)
@@ -240,7 +245,10 @@
 
         try
         {
-            _outcome = await Importer.ImportAsync(_plan, _mode, _reason.Trim(), CancellationToken.None);
+            await using var scope = Scopes.CreateAsyncScope();
+            var importer = scope.ServiceProvider.GetRequiredService<SeasonImporter>();
+
+            _outcome = await importer.ImportAsync(_plan, _mode, _reason.Trim(), CancellationToken.None);
 
             if (_outcome.Applied)
             {

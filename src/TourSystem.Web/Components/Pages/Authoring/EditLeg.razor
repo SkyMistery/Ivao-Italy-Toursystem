@@ -1,0 +1,196 @@
+@page "/staff/legs/{LegId:int}"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = TourSystemRoles.TourManager)]
+
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authoring
+@using TourSystem.Application.Authorization
+@using TourSystem.Infrastructure.Authoring
+
+@inject IStringLocalizer<UiText> T
+@inject IServiceScopeFactory Scopes
+@inject NavigationManager Nav
+
+<PageTitle>@T["Leg_Title", _model?.LegNo ?? 0]</PageTitle>
+
+@if (_model is null)
+{
+    <h1>@T["Leg_NotFound"]</h1>
+}
+else
+{
+    <h1>@T["Leg_Heading", _model.TourSlug, _model.LegNo]</h1>
+    <p class="lede">
+        <a href="/staff/tours/@_model.TourSlug">@T["Leg_BackToTour", _model.TourSlug]</a>
+    </p>
+
+    @if (_model.AlreadyFlown)
+    {
+        <p class="warning-box">@T["Leg_AlreadyFlown"]</p>
+    }
+
+    @if (_problems.Count > 0)
+    {
+        <ul class="problems">
+            @foreach (var problem in _problems)
+            {
+                <li>@problem</li>
+            }
+        </ul>
+    }
+
+    @if (_saved)
+    {
+        <p class="saved" role="status">@T["Leg_Saved"]</p>
+    }
+
+    <EditForm Model="_model" OnValidSubmit="SaveAsync" FormName="leg">
+        <DataAnnotationsValidator />
+
+        <div class="field">
+            <label for="title">@T["Leg_FieldTitle"]</label>
+            <InputText id="title" @bind-Value="_model.Title" />
+            <ValidationMessage For="() => _model.Title" />
+        </div>
+
+        <div class="row">
+            <div class="field">
+                <label for="dep">@T["Leg_FieldDep"]</label>
+                <InputText id="dep" class="icao" @bind-Value="_model.DepIcao" />
+                <ValidationMessage For="() => _model.DepIcao" />
+            </div>
+            <div class="field">
+                <label for="arr">@T["Leg_FieldArr"]</label>
+                <InputText id="arr" class="icao" @bind-Value="_model.ArrIcao" />
+                <ValidationMessage For="() => _model.ArrIcao" />
+            </div>
+            <div class="field">
+                <label>@T["Leg_FieldDistance"]</label>
+                <p class="computed">
+                    @(_model.DistanceNm is { } nm ? $"{nm:0.#} NM" : "—")
+                    <span class="hint">@T["Leg_DistanceComputed"]</span>
+                </p>
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="route">@T["Leg_FieldRoute"]</label>
+            <InputTextArea id="route" rows="2" @bind-Value="_model.PrescribedRoute" />
+            <ValidationMessage For="() => _model.PrescribedRoute" />
+        </div>
+
+        <div class="row">
+            <div class="field">
+                <label for="from">@T["Leg_FieldWindowFrom"]</label>
+                <InputDate id="from" Type="InputDateType.DateTimeLocal" @bind-Value="_model.WindowFrom" />
+            </div>
+            <div class="field">
+                <label for="to">@T["Leg_FieldWindowTo"]</label>
+                <InputDate id="to" Type="InputDateType.DateTimeLocal" @bind-Value="_model.WindowTo" />
+            </div>
+            <div class="field">
+                <label for="points">@T["Leg_FieldPoints"]</label>
+                <InputNumber id="points" @bind-Value="_model.Points" />
+                <ValidationMessage For="() => _model.Points" />
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="notes">@T["Leg_FieldNotes"]</label>
+            <InputTextArea id="notes" rows="3" @bind-Value="_model.Notes" />
+        </div>
+
+        <div class="field">
+            <label>
+                <InputCheckbox @bind-Value="_model.IsActive" />
+                @T["Leg_FieldActive"]
+            </label>
+            <p class="hint">@T["Leg_ActiveHelp"]</p>
+        </div>
+
+        @if (_model.RequiresReason)
+        {
+            <div class="field reason">
+                <label for="reason">@T["Leg_FieldReason"]</label>
+                <InputText id="reason" @bind-Value="_reason" />
+                <p class="hint">@T["Leg_ReasonHelp"]</p>
+            </div>
+        }
+
+        <button type="submit" disabled="@_busy">@T["Leg_Save"]</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int LegId { get; set; }
+
+    private LegEditModel? _model;
+    private string _reason = string.Empty;
+    private IReadOnlyList<string> _problems = [];
+    private bool _saved;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        // Uno scope per operazione: in Blazor Server un servizio scoped vive
+        // quanto il circuito — ore — e un DbContext lungo così accumula stato e
+        // non è sicuro fra due interazioni.
+        await using var scope = Scopes.CreateAsyncScope();
+        var editor = scope.ServiceProvider.GetRequiredService<LegEditor>();
+
+        _model = await editor.LoadAsync(LegId, CancellationToken.None);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _saved = false;
+        _problems = [];
+
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            var editor = scope.ServiceProvider.GetRequiredService<LegEditor>();
+
+            var result = await editor.SaveAsync(_model, _reason, CancellationToken.None);
+
+            switch (result.Status)
+            {
+                case LegSaveStatus.Saved:
+                    _saved = true;
+                    _reason = string.Empty;
+                    // Si ricarica: la versione di riga è cambiata, e il modello
+                    // vecchio farebbe fallire il salvataggio successivo per
+                    // conflitto con sé stesso.
+                    await LoadAsync();
+                    break;
+
+                case LegSaveStatus.Gone:
+                    Nav.NavigateTo("/staff/tours");
+                    break;
+
+                default:
+                    _problems = result.Problems;
+                    if (result.Status == LegSaveStatus.Conflict)
+                    {
+                        await LoadAsync();
+                    }
+
+                    break;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

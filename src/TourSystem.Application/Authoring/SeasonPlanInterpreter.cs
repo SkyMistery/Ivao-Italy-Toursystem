@@ -439,13 +439,19 @@ public sealed class SeasonPlanInterpreter(IAirportLookup airports)
         var start = tour.StartsOn.ToDateTime(TimeOnly.MinValue);
         var end = tour.EndsOn.ToDateTime(TimeOnly.MaxValue);
 
-        if ((from is not null && from < start) || (to is not null && to > end))
+        // Ogni estremo dentro il periodo, non solo dalla parte giusta del
+        // proprio confine: una finestra tutta successiva alla fine del tour
+        // passava il controllo e non era volabile da nessuno.
+        if (Outside(from, start, end) || Outside(to, start, end))
         {
             issues.Add(PlanIssue.Error(where,
                 $"la finestra della leg esce dal periodo del tour '{tour.Slug}' "
                 + $"({tour.StartsOn}…{tour.EndsOn})."));
         }
     }
+
+    private static bool Outside(DateTime? value, DateTime start, DateTime end) =>
+        value is { } v && (v < start || v > end);
 
     private static List<PlannedManoeuvre> ResolveManoeuvres(
         LegRow row, Dictionary<string, PlannedManoeuvre> catalogue, List<PlanIssue> issues)

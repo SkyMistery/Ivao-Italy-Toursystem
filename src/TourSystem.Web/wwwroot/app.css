@@ -113,3 +113,17 @@ button {
   cursor: pointer;
 }
 button:disabled { background: var(--tenue); border-color: var(--tenue); cursor: not-allowed; }
+
+/* Form della singola leg */
+.field { margin-bottom: 1rem; max-width: 46rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+.field input, .field textarea { width: 100%; padding: 0.4rem; font: inherit; }
+.field input.icao { text-transform: uppercase; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.field p.computed { margin: 0.2rem 0; }
+.field p.computed .hint { margin-left: 0.5rem; font-weight: 400; }
+.row { display: flex; gap: 1rem; flex-wrap: wrap; }
+.row .field { flex: 1 1 12rem; }
+.validation-message { color: var(--mancante); font-size: 0.9rem; }
+ul.problems { border-left: 3px solid var(--mancante); background: var(--sfondo-tenue); padding: 0.6rem 0.8rem 0.6rem 2rem; }
+p.saved { color: var(--nuovo); font-weight: 600; }
+tr.missing td { color: var(--tenue); }
