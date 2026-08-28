@@ -10,6 +10,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Il validatore del nonce e' internal, ed e' proprio il codice che vuole
+         una prova: disattiva deliberatamente una validazione OIDC (ADR-046). -->
+    <InternalsVisibleTo Include="TourSystem.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TourSystem.Application\TourSystem.Application.csproj" />
     <ProjectReference Include="..\TourSystem.Infrastructure\TourSystem.Infrastructure.csproj" />
     <ProjectReference Include="..\TourSystem.Validation\TourSystem.Validation.csproj" />

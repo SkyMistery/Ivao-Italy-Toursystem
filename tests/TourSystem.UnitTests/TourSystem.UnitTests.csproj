@@ -15,6 +15,11 @@
     <ProjectReference Include="..\..\src\TourSystem.Domain\TourSystem.Domain.csproj" />
     <ProjectReference Include="..\..\src\TourSystem.Application\TourSystem.Application.csproj" />
     <ProjectReference Include="..\..\src\TourSystem.Validation\TourSystem.Validation.csproj" />
+    <!-- Infrastructure per il codice che non ha bisogno del database: i
+         convertitori JSON dell'API IVAO si provano senza niente acceso. -->
+    <ProjectReference Include="..\..\src\TourSystem.Infrastructure\TourSystem.Infrastructure.csproj" />
+    <!-- Web per il validatore OIDC: e' codice di sicurezza, e non tocca la rete. -->
+    <ProjectReference Include="..\..\src\TourSystem.Web\TourSystem.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

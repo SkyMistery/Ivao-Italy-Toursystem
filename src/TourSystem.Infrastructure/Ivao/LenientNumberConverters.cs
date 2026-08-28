@@ -21,17 +21,32 @@ namespace TourSystem.Infrastructure.Ivao;
 /// </summary>
 public sealed class LenientInt32Converter : JsonConverter<int?>
 {
-    public override int? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType switch
+    public override int? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
         {
-            JsonTokenType.Null => null,
-            JsonTokenType.Number => reader.TryGetInt32(out var value) ? value : null,
-            JsonTokenType.String => int.TryParse(
-                reader.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : null,
-            _ => null,
-        };
+            case JsonTokenType.Null:
+                return null;
+
+            case JsonTokenType.Number:
+                return reader.TryGetInt32(out var value) ? value : null;
+
+            case JsonTokenType.String:
+                return int.TryParse(
+                    reader.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : null;
+
+            default:
+                // Un array o un oggetto dove ci aspettavamo un numero: va
+                // SALTATO, non ignorato. Restituire null lasciando il lettore
+                // sulla parentesi aperta fa fallire l'intera deserializzazione
+                // con «read too much or not enough» — cioe' esattamente il
+                // danno che questo convertitore esiste per evitare.
+                reader.Skip();
+                return null;
+        }
+    }
 
     public override void Write(Utf8JsonWriter writer, int? value, JsonSerializerOptions options)
     {
@@ -51,17 +66,38 @@ public sealed class LenientInt32Converter : JsonConverter<int?>
 /// <inheritdoc cref="LenientInt32Converter"/>
 public sealed class LenientDoubleConverter : JsonConverter<double?>
 {
-    public override double? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType switch
+    public override double? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
         {
-            JsonTokenType.Null => null,
-            JsonTokenType.Number => reader.TryGetDouble(out var value) ? value : null,
-            JsonTokenType.String => double.TryParse(
-                reader.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : null,
-            _ => null,
-        };
+            case JsonTokenType.Null:
+                return null;
+
+            case JsonTokenType.Number:
+                return reader.TryGetDouble(out var value) ? Finito(value) : null;
+
+            case JsonTokenType.String:
+                return double.TryParse(
+                    reader.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                    ? Finito(parsed)
+                    : null;
+
+            default:
+                // Vedi LenientInt32Converter: saltare, non ignorare.
+                reader.Skip();
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// <c>double.TryParse</c> non fallisce in overflow: <c>"1e400"</c> torna
+    /// <c>true</c> con ±∞. Un infinito in una colonna <c>DOUBLE</c> lo rifiuta
+    /// MariaDB (1264), e a fallire sarebbe l'allineamento dell'intero catalogo —
+    /// per un campo che non ci serviva. Un numero che non e' un numero e' un
+    /// dato che non abbiamo.
+    /// </summary>
+    private static double? Finito(double value) =>
+        double.IsFinite(value) ? value : null;
 
     public override void Write(Utf8JsonWriter writer, double? value, JsonSerializerOptions options)
     {
