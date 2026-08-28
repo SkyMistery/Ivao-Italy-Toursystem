@@ -1,0 +1,21 @@
+{
+  "_come_si_usa": [
+    "Copiare questo file in appsettings.Development.json (senza .esempio).",
+    "Quello vero non entra nel repository: porta VID di persone reali (ADR-048).",
+    "Le credenziali IVAO NON vanno qui: stanno in dotnet user-secrets sul",
+    "progetto Web — Ivao:ClientId e Ivao:ClientSecret."
+  ],
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "Microsoft.EntityFrameworkCore.Database.Command": "Warning"
+    }
+  },
+  "ConnectionStrings": {
+    "TourSystem": "Server=localhost;Port=3307;Database=toursystem;User Id=root;Password=dev"
+  },
+  "Division": {
+    "BootstrapAdmins": []
+  }
+}

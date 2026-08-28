@@ -484,6 +484,12 @@ $RECYCLE.BIN/
 # --- Tour System ---
 # Segreti locali: mai nel repo (client secret OIDC, connection string, SMTP)
 appsettings.Local.json
+
+# La configurazione di sviluppo porta la lista dei BootstrapAdmins (ADR-048),
+# cioe' VID veri che ricevono division_admin all'avvio. Su un repository
+# pubblico non ci va: accanto c'e' appsettings.Development.json.esempio, che
+# dice che forma deve avere.
+appsettings.Development.json
 *.user
 secrets.json
 .env

@@ -1390,7 +1390,10 @@ che §4.1 prevede già per «i casi che le cariche non coprono, come l'autore de
 sistema». Il marcatore `source_ref='bootstrap'` distingue queste righe da quelle
 che assegnerà un amministratore dall'interfaccia, così **togliere un VID dalla
 lista revoca la sua e solo la sua**. Per la divisione italiana la lista sta
-**solo in `appsettings.Development.json`**.
+**solo in `appsettings.Development.json`**, che dal 28/08/2026 **non è nel
+repository**: contiene VID di persone reali, e il repository è pubblico (ADR-002).
+Accanto c'è `appsettings.Development.json.esempio`, che ne dichiara la forma con
+la lista vuota.
 
 **Perché.** L'alternativa — un `INSERT` a mano nel database ogni volta che serve
 — non lascia traccia, non si revoca da sé e va rifatta a ogni ambiente. E un
