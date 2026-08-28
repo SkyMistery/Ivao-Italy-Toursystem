@@ -11,6 +11,7 @@
 | **E4** | **Costo attuale della validazione** | ✅ **misurata** | **~5 minuti a leg per validatore**: il progetto ha margine, vedi l'aritmetica sotto |
 | **E6** | **Sim rate 2x/4x** | ✅ **testata su tracce sintetiche** | Il rapporto separa nettamente: 1x ≤ 1,012 · 2x ≥ 1,946. Zero falsi positivi su 1.536 campioni |
 | **E3** | **Python sull'hosting** | ❌ **no** | Non gira: il livello A va riscritto in C#. La duplicazione è reale — vedi §E3 per come contenerla |
+| **E8** | **Copertura dei dati pista di OurAirports** | ⚠️ **misurata, parziale** | Soglie disponibili per il **37%** degli aeroporti — ma **47 su 51** degli italiani con IATA. Il check 10 deve poter dire *unavailable* |
 
 ---
 
@@ -356,6 +357,65 @@ quando il nuovo archivio è in servizio.
 Da non confondere: **il container e il PC di sviluppo non ci arrivano**. È una limitazione
 dell'ambiente di sviluppo, non dell'infrastruttura di esercizio — motivo per cui il whazzup, in
 questa sessione, si è potuto guardare solo dal browser dell'utente.
+
+## E8 — Quanto copre davvero OurAirports sulle piste ⚠️
+
+**Come.** Scaricati `airports.csv` (12,7 MB) e `runways.csv` (4,0 MB) da OurAirports il
+**28/08/2026**, importati nella cache con il codice di F0 e contati sul database. Le righe
+della fonte sono state ricontate a parte con uno script, per non misurare il nostro filtro
+invece del dato.
+
+**Risultato.**
+
+```
+aeroporti con ICAO vero, in cache             19.778
+  di cui con almeno una testata usabile        7.377   (37%)
+
+righe di runways.csv                          48.199
+  con airport_ident di 4 lettere              18.273
+    chiuse                                       698
+    SENZA alcuna coordinata di soglia          7.193   (39%)
+
+aeroporti distinti citati dalle piste         13.862
+  presenti nella nostra cache                 13.699
+```
+
+Lo scarto fra **13.699 aeroporti che hanno righe di pista** e **7.377 che hanno una testata
+usabile** non è colpa del filtro: sono righe che nella fonte **non hanno le coordinate della
+soglia**. Senza quelle, la riga non è nemmeno rappresentabile — `runway_cache.lat_thr` è
+`NOT NULL`, e lo schema ha ragione: una testata senza posizione non serve al check che la usa.
+
+**Il dato che conta è però un altro**, perché i tour non si volano sugli eliporti:
+
+| Gruppo | Totale | Con piste |
+|---|---|---|
+| Aeroporti italiani con IATA | 51 | **47** |
+| Aeroporti mondiali con IATA | 8.118 | 5.348 |
+| Tutti | 19.778 | 7.377 |
+
+I quattro italiani scoperti sono Comiso, Belluno, Oristano-Fenosu e un eliporto alle Tremiti.
+
+**Un caso che vale come controprova.** Fiumicino ha tre piste parallele, ma in cache ne
+compaiono due: la `16C/34C` nella fonte ha `closed = 1` **e** nessuna coordinata di soglia. Il
+filtro non ha perso un dato, ha rifiutato una riga che non c'era.
+
+**Che cosa comporta.** Il **check 10 `landing_runway`** (§8, livello A) può girare solo dove le
+soglie esistono. In Italia, praticamente sempre; nel resto del mondo, due volte su tre. Quindi
+quel check **deve restituire `unavailable` quando la pista non è in cache, mai `reject`**:
+rigettare un atterraggio corretto perché a noi manca un dato sarebbe il peggior tipo di falso
+positivo — quello che il pilota non può né prevedere né contestare con successo.
+
+**Come rifarla.** Avviare l'applicazione con la cache vuota o vecchia, poi:
+
+```sql
+SELECT COUNT(*) FROM airport_cache;
+SELECT COUNT(DISTINCT icao) FROM runway_cache;
+SELECT COUNT(*) FROM airport_cache a
+WHERE a.iata IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM runway_cache r WHERE r.icao = a.icao);
+```
+
+---
 
 ## E2 residuo — affidabilità del flag `onground` ✅ chiuso per decisione
 
