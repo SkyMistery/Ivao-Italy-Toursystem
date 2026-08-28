@@ -188,8 +188,13 @@ internal sealed class LoginProvisioner(
     private async Task<(List<UserRole> Granted, List<UserRole> Revoked, List<string> Active)> ReconcileRolesAsync(
         int vid, int divisionId, RoleDerivation derived, DateTime now, CancellationToken ct)
     {
+        // Scaduto non è attivo. La colonna expires_at esiste nello schema per le
+        // assegnazioni manuali a termine (§4.1): ignorarla darebbe ruoli che il
+        // database considera finiti.
         var active = await db.UserRoles
-            .Where(r => r.Vid == vid && r.DivisionId == divisionId && r.RevokedAt == null)
+            .Where(r => r.Vid == vid && r.DivisionId == divisionId
+                        && r.RevokedAt == null
+                        && (r.ExpiresAt == null || r.ExpiresAt > now))
             .ToListAsync(ct).ConfigureAwait(false);
 
         var revoked = active

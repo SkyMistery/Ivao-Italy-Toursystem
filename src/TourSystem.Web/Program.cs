@@ -31,6 +31,7 @@ builder.Services.AddIvaoAuthentication(builder.Configuration);
 var app = builder.Build();
 
 await app.Services.EnsureDivisionAsync();
+await app.Services.EnsureBootstrapAdminsAsync();
 
 if (!app.Environment.IsDevelopment())
 {

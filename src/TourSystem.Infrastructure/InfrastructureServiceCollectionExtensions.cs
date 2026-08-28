@@ -32,6 +32,7 @@ public static class InfrastructureServiceCollectionExtensions
             options.UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))));
 
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<BootstrapAdminReconciler>();
         services.AddScoped<ILoginProvisioner, LoginProvisioner>();
 
         // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce
@@ -71,5 +72,22 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Allinea i <c>division_admin</c> dichiarati in configurazione. Va chiamata
+    /// dopo <see cref="EnsureDivisionAsync"/>: senza divisione non c'è nessun
+    /// posto dove mettere un ruolo.
+    /// </summary>
+    public static async Task EnsureBootstrapAdminsAsync(
+        this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider
+            .GetRequiredService<BootstrapAdminReconciler>()
+            .ReconcileAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 }
