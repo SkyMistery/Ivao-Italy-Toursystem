@@ -1,0 +1,103 @@
+# =============================================================================
+#  Le quattro abitudini del progetto, eseguite da una macchina
+#
+#  Le abitudini di CLAUDE.md erano riti manuali: lo schema si carica «su MariaDB
+#  vera prima di dire che funziona», gli invarianti «devono fallire se li si
+#  rompe», i test si lanciano «quando ci si ricorda». Con mille ore su una
+#  persona sola e centocinquanta ore l'anno di esercizio, un rito si salta. Un
+#  cancello no.
+#
+#  I tre passi che contano, in ordine di quanto costa scoprirli tardi:
+#    1. lo schema si carica su MariaDB 11.4 — la versione del Plesk, non un'altra
+#    2. le 40 violazioni le respinge il server, e sono ancora 40
+#    3. il codice compila senza un warning e i test passano tutti
+#
+#  Se il repository non finisse su GitHub, i tre passi si traducono riga per
+#  riga: sono `dotnet build`, `db/prova-invarianti.sh` e `dotnet test` contro un
+#  container MariaDB 11.4.
+# =============================================================================
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  codice:
+    name: Compilazione e test unitari
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Ripristino
+        run: dotnet restore IvaoTourSystem.slnx
+
+      # -warnaserror non è pignoleria: Directory.Build.props lo tiene acceso in
+      # locale, e una CI più permissiva della macchina di sviluppo insegna a
+      # ignorarla.
+      - name: Compilazione senza warning
+        run: dotnet build IvaoTourSystem.slnx --no-restore -warnaserror
+
+      - name: Test unitari
+        run: dotnet test tests/TourSystem.UnitTests/TourSystem.UnitTests.csproj --no-build
+
+  database:
+    name: Schema, invarianti e test di integrazione
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        # La stessa minor del Plesk della divisione: SKIP LOCKED, colonne
+        # generate STORED e json_valid sono la ragione per cui la versione è
+        # dichiarata e non «una recente».
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: dev
+          MARIADB_DATABASE: toursystem
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Client MariaDB
+        run: sudo apt-get update && sudo apt-get install -y mariadb-client
+
+      # Il passo che ha già salvato il progetto una volta: uno schema che non si
+      # carica su MariaDB vera (REVISIONE, sezione C).
+      - name: Lo schema si carica su MariaDB 11.4
+        run: mariadb -h 127.0.0.1 -P 3307 -uroot -pdev toursystem < db/schema.sql
+
+      - name: Le 40 violazioni le respinge il server
+        run: bash db/prova-invarianti.sh
+        env:
+          MARIADB: mariadb -h 127.0.0.1 -P 3307
+
+      - name: Test di integrazione
+        run: dotnet test tests/TourSystem.IntegrationTests/TourSystem.IntegrationTests.csproj
+        env:
+          TOURSYSTEM_TEST_DB: "Server=127.0.0.1;Port=3307;Database=toursystem;User Id=root;Password=dev"
+          # I due test che parlano con l'API IVAO vera si saltano da soli senza
+          # queste: qui restano vuote di proposito, le credenziali non entrano
+          # nella CI.
+          TOURSYSTEM_IVAO_CLIENT_ID: ""
+          TOURSYSTEM_IVAO_CLIENT_SECRET: ""
