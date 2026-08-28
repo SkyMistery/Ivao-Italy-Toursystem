@@ -62,6 +62,7 @@
 | 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026, provata sul campo |
 | 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
 | 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
+| 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
 
 ---
 
@@ -1351,6 +1352,46 @@ un log separato, come già fa `dossier_access_log` per il fascicolo (§11.2).
 un test che lo pretende. `actor_vid` NULL va letto come «il sistema», e le
 schermate che mostreranno l'audit devono dirlo a parole, non lasciare una cella
 vuota.
+
+## ADR-048 — Il primo amministratore arriva dalla configurazione
+
+**Contesto.** I ruoli si derivano dalle cariche IVAO (ADR-006), e finché nessuno
+ha una carica che ne produca uno, **il sistema non ha amministratori**. Succede
+in due momenti reali: in sviluppo sempre — chi scrive il sistema ha cariche
+`IT-AOA1` e `IT-T03`, che non mappano su nulla — e in produzione il primo
+giorno, prima che un direttore abbia fatto accesso. Senza una via d'ingresso non
+si possono costruire né provare le schermate di staff.
+
+**Decisione.** Una lista di VID in configurazione, `Division:BootstrapAdmins`,
+riconciliata a ogni avvio. Non è un meccanismo nuovo: produce **righe di
+`user_role` con `source='manual'`**, motivo scritto e riga di audit — la strada
+che §4.1 prevede già per «i casi che le cariche non coprono, come l'autore del
+sistema». Il marcatore `source_ref='bootstrap'` distingue queste righe da quelle
+che assegnerà un amministratore dall'interfaccia, così **togliere un VID dalla
+lista revoca la sua e solo la sua**. Per la divisione italiana la lista sta
+**solo in `appsettings.Development.json`**.
+
+**Perché.** L'alternativa — un `INSERT` a mano nel database ogni volta che serve
+— non lascia traccia, non si revoca da sé e va rifatta a ogni ambiente. E un
+meccanismo *parallelo* di permessi sarebbe stato peggio di entrambi: due strade
+per avere lo stesso ruolo significa che la domanda «perché costui è
+amministratore?» ha due posti dove cercare la risposta. Usando quella esistente,
+la porta di servizio è visibile dove si guardano tutti gli altri permessi.
+
+Non contraddice ADR-007: quella vieta il meccanismo della **deroga individuale a
+una regola**, cioè piegare il regolamento per una persona. Assegnare un ruolo non
+piega nulla — è un permesso, ed è previsto.
+
+**Cosa la rimetterebbe in discussione.** La schermata di gestione dei ruoli. Da
+quel momento la lista serve solo al primissimo avvio di un'istanza nuova, e per
+la divisione italiana si può svuotare.
+
+**Conseguenze.** Un **warning a ogni avvio** finché la lista non è vuota: una
+porta di servizio silenziosa diventa permanente per distrazione, e questa deve
+dare fastidio. Chi è in lista e non ha mai fatto accesso ottiene una riga
+`app_user` minima, perché la chiave esterna la pretende; il primo login la
+completa. Chi forka il progetto e non ha ancora cariche configurate parte da
+qui, ed è anche il modo più breve per spiegargli come si entra la prima volta.
 
 ---
 
