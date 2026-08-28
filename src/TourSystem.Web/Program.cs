@@ -9,6 +9,7 @@ using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Application.Localization;
 using TourSystem.Infrastructure;
+using TourSystem.Infrastructure.Ivao;
 using TourSystem.Web.Authentication;
 using TourSystem.Web.Components;
 using TourSystem.Web.Localization;
@@ -29,13 +30,19 @@ builder.Services.AddScoped<ICurrentActorAccessor, HttpContextActorAccessor>();
 var airports = builder.Configuration.GetSection(AirportsOptions.SectionName)
     .Get<AirportsOptions>() ?? new AirportsOptions();
 
+// Stessa sezione del login: e' la stessa applicazione registrata presso IVAO,
+// usata con client_credentials per il lavoro macchina (§11.1).
+var ivaoApi = builder.Configuration.GetSection(IvaoApiOptions.SectionName)
+    .Get<IvaoApiOptions>() ?? new IvaoApiOptions();
+
 builder.Services.AddTourSystemPersistence(
     builder.Configuration.GetConnectionString("TourSystem")
         ?? throw new InvalidOperationException(
             "Manca la stringa di connessione 'TourSystem'. In sviluppo sta in " +
             "appsettings.Development.json, in produzione nelle variabili d'ambiente."),
     division,
-    airports);
+    airports,
+    ivaoApi);
 
 builder.Services.AddTourSystemLocalization(division);
 builder.Services.AddIvaoAuthentication(builder.Configuration);

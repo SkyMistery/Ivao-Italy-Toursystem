@@ -63,6 +63,7 @@
 | 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
 | 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
 | 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
+| 049 | Gli aeroporti vengono dall'API IVAO, non da OurAirports | accettata 28/08/2026, rovescia §8 |
 
 ---
 
@@ -1392,6 +1393,60 @@ dare fastidio. Chi è in lista e non ha mai fatto accesso ottiene una riga
 `app_user` minima, perché la chiave esterna la pretende; il primo login la
 completa. Chi forka il progetto e non ha ancora cariche configurate parte da
 qui, ed è anche il modo più breve per spiegargli come si entra la prima volta.
+
+## ADR-049 — Gli aeroporti vengono dall'API IVAO, non da OurAirports
+
+**Contesto.** L'architettura dava OurAirports come fonte della cache aeroporti e
+dei dati pista (§8, §12). La verifica E8, fatta sul primo import vero, ha
+misurato il limite: le coordinate delle soglie ci sono per il **37%** degli
+aeroporti. Poi è arrivata la domanda che non mi ero fatto — *l'API di IVAO non
+li ha?* — e la risposta è sì: `/v2/airports/all` e
+`/v2/airports/{icao}/runways`.
+
+**Decisione.** **L'API IVAO è l'unica fonte** di `airport_cache` e
+`runway_cache`. Gli aeroporti arrivano **in una richiesta sola**; le piste, che
+IVAO espone per aeroporto, si prendono **su richiesta** per gli aeroporti che i
+tour citano davvero. OurAirports esce dal perimetro — resta in gioco solo come
+possibile `INavdataProvider` per waypoint e aerovie (§8.2), che è un'altra cosa.
+
+**Perché.** È il catalogo **contro cui la rete valida i voli**: se un ICAO esiste
+per IVAO, deve esistere per noi. Ed è più ricco su ciò che serve ai check:
+
+| | OurAirports | IVAO |
+|---|---|---|
+| Aeroporti con ICAO | 19.778 | **22.641** |
+| Italiani | 153 | **190** |
+| Variazione magnetica | no | **su tutti** |
+| Quota di transizione, FIR | no | 8.944 · 10.050 |
+| Codici IATA | 8.118 | 7.368 |
+| Piste | 37% degli aeroporti | su richiesta, copre 3 dei 4 buchi italiani |
+
+La variazione magnetica in particolare è ciò che permette di confrontare la prua
+dipinta sulla pista con una rotta vera **senza interrogare il modello
+magnetico**, che §8 dava per necessario.
+
+**Il prezzo, detto chiaro.** Chi forka il progetto deve **registrare
+un'applicazione IVAO prima di avere un catalogo aeroporti**: è una dipendenza in
+più rispetto a un CSV pubblico, e va scritta nella documentazione di deployment.
+Si perdono 1.398 aeroporti che ha solo OurAirports e ~750 codici IATA. E i dati
+IVAO **non sono puliti**: quote di transizione a 130.000 piedi, codici IATA di
+quattro caratteri, FIR sbagliati, piste ferme al 2020. Si filtra all'ingresso, in
+un posto solo.
+
+**La sorpresa che vale per tutte le API IVAO.** La stessa richiesta, ripetuta,
+**non torna uguale**: in un'estrazione i campi mancanti sono `null`, in quella
+successiva sono `""`. Due estrazioni a un'ora di distanza, verificato. Ogni
+numero opzionale passa quindi da convertitori tolleranti, e un test lo pretende:
+un deserializzatore rigido faceva fallire l'allineamento dell'intero catalogo per
+un campo che non ci serviva.
+
+**Cosa la rimetterebbe in discussione.** Che IVAO chiuda l'accesso macchina, o
+che servano davvero i 1.398 aeroporti che ha solo OurAirports.
+
+**Conseguenze.** La colonna delle piste si chiama ora `bearing_mag_deg` e non
+più `heading_deg`: IVAO dà la prua **magnetica**, e confonderla con una vera è il
+modo più facile di sbagliare il check 10. Lo schema guadagna cinque colonne su
+`airport_cache`, e c'è il primo script di evoluzione in `db/evoluzioni/`.
 
 ---
 

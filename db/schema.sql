@@ -433,25 +433,38 @@ CREATE TABLE leg_manoeuvre (            -- §7.1.4 manovre obbligatorie, ORDINAT
 
 -- ─── Riferimenti aeronautici ─────────────────────────────────────────────────
 
-CREATE TABLE airport_cache (
+CREATE TABLE airport_cache (       -- fonte: API IVAO /v2/airports/all (ADR-049)
   icao            CHAR(4) PRIMARY KEY,
-  iata            CHAR(3),
+  iata            CHAR(3),                    -- IVAO a volte ne manda 4: si scarta
   name            VARCHAR(160),
   country         CHAR(2),
   lat             DOUBLE NOT NULL,
   lon             DOUBLE NOT NULL,
-  elevation_ft    INT,
+  elevation_ft    INT,                        -- assente per ~1 aeroporto su 5
+  -- Variazione magnetica in gradi, positiva a est. E' cio' che serve ai livelli
+  -- semicircolari (§8) senza dover interrogare il modello magnetico.
+  magnetic_var    DECIMAL(5,1),
+  transition_altitude INT,                    -- quota di transizione, dove IVAO la conosce
+  center_id       CHAR(4),                    -- il FIR di competenza, dove IVAO lo conosce
+  is_military     TINYINT(1) NOT NULL DEFAULT 0,
+  is_active       TINYINT(1) NOT NULL DEFAULT 1,
   synced_at       DATETIME(3) NOT NULL,
-  KEY ix_ap_country (country)
+  KEY ix_ap_country (country),
+  KEY ix_ap_center (center_id)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE runway_cache (             -- serve a landing_runway (livello A)
   icao            CHAR(4) NOT NULL,
-  ident           VARCHAR(6) NOT NULL,
+  ident           VARCHAR(6) NOT NULL,        -- '16L', senza il prefisso RW di IVAO
   lat_thr         DOUBLE NOT NULL,
   lon_thr         DOUBLE NOT NULL,
-  heading_deg     DECIMAL(5,1),
+  -- MAGNETICA, non vera: e' il 'bearing' di IVAO, ed e' il numero dipinto sulla
+  -- pista. Confrontarla con una rotta vera senza applicare magnetic_var e' il
+  -- modo piu' facile di sbagliare il check 10.
+  bearing_mag_deg DECIMAL(5,1),
   length_ft       INT,
+  width_ft        INT,
+  elevation_ft    INT,
   synced_at       DATETIME(3) NOT NULL,
   PRIMARY KEY (icao, ident),
   CONSTRAINT fk_rwy_ap FOREIGN KEY (icao) REFERENCES airport_cache(icao)

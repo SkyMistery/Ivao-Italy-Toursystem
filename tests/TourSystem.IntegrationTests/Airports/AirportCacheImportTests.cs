@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TourSystem.Application.Airports;
 using TourSystem.Application.Authorization;
+using TourSystem.Domain.Entities;
 using TourSystem.Infrastructure;
 using TourSystem.Infrastructure.Airports;
 using TourSystem.Infrastructure.Persistence;
@@ -9,25 +10,14 @@ using TourSystem.Infrastructure.Persistence;
 namespace TourSystem.IntegrationTests.Airports;
 
 /// <summary>
-/// La scrittura in cache su MariaDB vera: l'upsert, e il fatto che le testate
-/// di un aeroporto fuori catalogo vengano scartate invece di far fallire tutto
-/// contro la chiave esterna.
+/// La scrittura in cache su MariaDB vera: l'upsert dei nuovi campi e il fatto
+/// che le testate di un aeroporto fuori catalogo vengano rifiutate dalla chiave
+/// esterna, come deve essere.
 /// </summary>
 public sealed class AirportCacheImportTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly DateTime Now = new(2026, 8, 28, 12, 0, 0, DateTimeKind.Utc);
-
-    private const string AirportHeader =
-        "\"id\",\"ident\",\"type\",\"name\",\"latitude_deg\",\"longitude_deg\",\"elevation_ft\","
-        + "\"continent\",\"iso_country\",\"iso_region\",\"municipality\",\"scheduled_service\","
-        + "\"icao_code\",\"iata_code\",\"gps_code\",\"local_code\",\"home_link\",\"wikipedia_link\",\"keywords\"";
-
-    private const string RunwayHeader =
-        "\"id\",\"airport_ref\",\"airport_ident\",\"length_ft\",\"width_ft\",\"surface\",\"lighted\","
-        + "\"closed\",\"le_ident\",\"le_latitude_deg\",\"le_longitude_deg\",\"le_elevation_ft\","
-        + "\"le_heading_degT\",\"le_displaced_threshold_ft\",\"he_ident\",\"he_latitude_deg\","
-        + "\"he_longitude_deg\",\"he_elevation_ft\",\"he_heading_degT\",\"he_displaced_threshold_ft\"";
 
     private static ServiceProvider BuildServices() =>
         new ServiceCollection()
@@ -39,40 +29,89 @@ public sealed class AirportCacheImportTests
                 new AirportsOptions { SyncOnStartup = false })
             .BuildServiceProvider();
 
+    private static Airport Aeroporto(string icao, string? iata = null) => new()
+    {
+        Icao = icao,
+        Iata = iata,
+        Name = "Prova " + icao,
+        Country = "IT",
+        Lat = 41.80,
+        Lon = 12.25,
+        ElevationFt = 13,
+        MagneticVariation = 3.0m,
+        TransitionAltitude = 6000,
+        CenterId = "LIRR",
+        IsMilitary = false,
+        IsActive = true,
+        SyncedAt = Now,
+    };
+
     [Fact]
-    public async Task GliAeroportiEleTestateFinisconoInCache_eLeOrfaneSiScartano()
+    public async Task GliAeroportiEleTestateFinisconoInCacheConITuttiNuoviCampi()
     {
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
-        var sync = scope.ServiceProvider.GetRequiredService<AirportCacheSynchroniser>();
+        var sync = scope.ServiceProvider.GetRequiredService<AirportCatalogueSynchroniser>();
 
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
 
-        var aeroporti = AirportHeader + "\n"
-            + "1,\"ZZZA\",\"large_airport\",\"Prova Uno\",41.80,12.25,13,\"EU\",\"IT\",\"IT-62\",\"X\",\"yes\",\"ZZZA\",\"ZAA\",,,,,\n"
-            + "2,\"ZZZB\",\"medium_airport\",\"Prova Due\",45.67,9.70,782,\"EU\",\"IT\",\"IT-25\",\"Y\",\"yes\",\"ZZZB\",,,,,,\n";
+        var scritti = await sync.ImportAirportsAsync(
+            [Aeroporto("ZZZA", "ZAA"), Aeroporto("ZZZB")], Ct);
+        Assert.Equal(2, scritti);
 
-        var piste = RunwayHeader + "\n"
-            + "1,1,\"ZZZA\",12841,197,\"ASP\",1,0,\"16L\",41.82,12.23,13,161.0,0,\"34R\",41.78,12.25,10,341.0,0\n"
-            // ZZZC non e' in catalogo: la chiave esterna la rifiuterebbe.
-            + "2,9,\"ZZZC\",8000,150,\"ASP\",1,0,\"07\",41.80,12.23,13,70.0,0,\"25\",41.81,12.25,13,250.0,0\n";
+        var testate = await sync.ImportRunwaysAsync(
+        [
+            new Runway
+            {
+                Icao = "ZZZA", Ident = "16L", LatThreshold = 41.84, LonThreshold = 12.26,
+                BearingMagneticDeg = 161.0m, LengthFt = 12802, WidthFt = 60,
+                ElevationFt = 14, SyncedAt = Now,
+            },
+            new Runway
+            {
+                Icao = "ZZZA", Ident = "34R", LatThreshold = 41.81, LonThreshold = 12.27,
+                BearingMagneticDeg = 341.0m, LengthFt = 12802, WidthFt = 60,
+                ElevationFt = 6, SyncedAt = Now,
+            },
+        ], Ct);
+        Assert.Equal(2, testate);
 
-        var esito = await sync.ImportAsync(
-            new StringReader(aeroporti), new StringReader(piste), Now, Ct);
+        db.ChangeTracker.Clear();
+        var aeroporto = await db.Airports.SingleAsync(a => a.Icao == "ZZZA", Ct);
+        Assert.Equal("ZAA", aeroporto.Iata);
+        Assert.Equal(3.0m, aeroporto.MagneticVariation);
+        Assert.Equal(6000, aeroporto.TransitionAltitude);
+        Assert.Equal("LIRR", aeroporto.CenterId);
+        Assert.True(aeroporto.IsActive);
 
-        Assert.Equal(2, esito.Airports);
-        Assert.Equal(2, esito.Runways);
-        Assert.Equal(2, esito.RunwaysSkipped);   // le due testate di ZZZC
+        var pista = await db.Runways.SingleAsync(r => r.Icao == "ZZZA" && r.Ident == "16L", Ct);
+        Assert.Equal(161.0m, pista.BearingMagneticDeg);
+        Assert.Equal(60, pista.WidthFt);
 
-        var lirf = await db.Airports.SingleAsync(a => a.Icao == "ZZZA", Ct);
-        Assert.Equal("Prova Uno", lirf.Name);
-        Assert.Equal("ZAA", lirf.Iata);
-        Assert.Equal(Now, lirf.SyncedAt);
+        await tx.RollbackAsync(Ct);
+    }
 
-        var testate = await db.Runways.Where(r => r.Icao == "ZZZA").OrderBy(r => r.Ident).ToListAsync(Ct);
-        Assert.Equal(["16L", "34R"], testate.Select(t => t.Ident));
-        Assert.Equal(161.0m, testate[0].HeadingDeg);
+    [Fact]
+    public async Task LeTestateDiUnAeroportoFuoriCatalogoLeRifiutaIlServer()
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+        var sync = scope.ServiceProvider.GetRequiredService<AirportCatalogueSynchroniser>();
+
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+
+        // ZZZC non e' in catalogo: la chiave esterna deve fermarla. E' il motivo
+        // per cui EnsureRunwaysAsync chiede solo gli aeroporti che conosce.
+        await Assert.ThrowsAnyAsync<Exception>(() => sync.ImportRunwaysAsync(
+        [
+            new Runway
+            {
+                Icao = "ZZZC", Ident = "07", LatThreshold = 41.80, LonThreshold = 12.23,
+                BearingMagneticDeg = 70.0m, SyncedAt = Now,
+            },
+        ], Ct));
 
         await tx.RollbackAsync(Ct);
     }
@@ -83,25 +122,22 @@ public sealed class AirportCacheImportTests
         await using var services = BuildServices();
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
-        var sync = scope.ServiceProvider.GetRequiredService<AirportCacheSynchroniser>();
+        var sync = scope.ServiceProvider.GetRequiredService<AirportCatalogueSynchroniser>();
 
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
 
-        var prima = AirportHeader + "\n"
-            + "1,\"ZZZA\",\"large_airport\",\"Nome vecchio\",41.80,12.25,13,\"EU\",\"IT\",\"IT-62\",\"X\",\"yes\",\"ZZZA\",,,,,,\n";
-        var dopo = AirportHeader + "\n"
-            + "1,\"ZZZA\",\"large_airport\",\"Nome nuovo\",41.81,12.26,20,\"EU\",\"IT\",\"IT-62\",\"X\",\"yes\",\"ZZZA\",\"ZAA\",,,,,\n";
-        var nessunaPista = RunwayHeader + "\n";
+        await sync.ImportAirportsAsync([Aeroporto("ZZZA")], Ct);
 
-        await sync.ImportAsync(new StringReader(prima), new StringReader(nessunaPista), Now, Ct);
-        await sync.ImportAsync(
-            new StringReader(dopo), new StringReader(nessunaPista), Now.AddDays(30), Ct);
+        var aggiornato = Aeroporto("ZZZA", "ZAA");
+        aggiornato.Name = "Nome nuovo";
+        aggiornato.SyncedAt = Now.AddDays(30);
+        await sync.ImportAirportsAsync([aggiornato], Ct);
 
         db.ChangeTracker.Clear();
-        var aeroporto = Assert.Single(await db.Airports.Where(a => a.Icao == "ZZZA").ToListAsync(Ct));
+        var righe = await db.Airports.Where(a => a.Icao == "ZZZA").ToListAsync(Ct);
+        var aeroporto = Assert.Single(righe);
         Assert.Equal("Nome nuovo", aeroporto.Name);
         Assert.Equal("ZAA", aeroporto.Iata);
-        Assert.Equal(20, aeroporto.ElevationFt);
         Assert.Equal(Now.AddDays(30), aeroporto.SyncedAt);
 
         await tx.RollbackAsync(Ct);

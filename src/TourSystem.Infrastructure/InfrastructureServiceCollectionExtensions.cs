@@ -9,6 +9,7 @@ using TourSystem.Domain.Entities;
 using TourSystem.Infrastructure.Airports;
 using TourSystem.Infrastructure.Auditing;
 using TourSystem.Infrastructure.Identity;
+using TourSystem.Infrastructure.Ivao;
 using TourSystem.Infrastructure.Persistence;
 
 namespace TourSystem.Infrastructure;
@@ -19,7 +20,8 @@ public static class InfrastructureServiceCollectionExtensions
         this IServiceCollection services,
         string connectionString,
         DivisionOptions division,
-        AirportsOptions? airports = null)
+        AirportsOptions? airports = null,
+        IvaoApiOptions? ivaoApi = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -40,13 +42,20 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUserPreferences, UserPreferences>();
 
         services.AddSingleton(airports ?? new AirportsOptions());
-        services.AddHttpClient<AirportCacheSynchroniser>(client =>
+        services.AddSingleton(ivaoApi ?? new IvaoApiOptions());
+
+        services.AddHttpClient<IvaoApiClient>((provider, client) =>
         {
-            // Sedici megabyte su una linea di casa possono volerci minuti: il
-            // default di 100 secondi taglierebbe il download a meta'.
+            var api = provider.GetRequiredService<IvaoApiOptions>();
+            client.BaseAddress = new Uri(api.ApiBaseUrl);
+
+            // Il catalogo e' 14 MB: il default di 100 secondi lo taglierebbe a
+            // meta' su una linea lenta.
             client.Timeout = TimeSpan.FromMinutes(10);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("IvaoTourSystem/0.1 (+https://tours.it.ivao.aero)");
         });
+
+        services.AddScoped<AirportCatalogueSynchroniser>();
         services.AddHostedService<AirportCacheHostedService>();
 
         // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce

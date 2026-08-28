@@ -11,7 +11,7 @@
 | **E4** | **Costo attuale della validazione** | ✅ **misurata** | **~5 minuti a leg per validatore**: il progetto ha margine, vedi l'aritmetica sotto |
 | **E6** | **Sim rate 2x/4x** | ✅ **testata su tracce sintetiche** | Il rapporto separa nettamente: 1x ≤ 1,012 · 2x ≥ 1,946. Zero falsi positivi su 1.536 campioni |
 | **E3** | **Python sull'hosting** | ❌ **no** | Non gira: il livello A va riscritto in C#. La duplicazione è reale — vedi §E3 per come contenerla |
-| **E8** | **Copertura dei dati pista di OurAirports** | ⚠️ **misurata, parziale** | Soglie disponibili per il **37%** degli aeroporti — ma **47 su 51** degli italiani con IATA. Il check 10 deve poter dire *unavailable* |
+| **E8** | **Copertura dei dati pista** | ✅ **misurata, e ha cambiato la fonte** | OurAirports: soglie per il **37%**. Si e' passati all'**API IVAO** (ADR-049): 22.641 aeroporti, variazione magnetica su tutti, piste su richiesta |
 
 ---
 
@@ -399,11 +399,17 @@ I quattro italiani scoperti sono Comiso, Belluno, Oristano-Fenosu e un eliporto 
 compaiono due: la `16C/34C` nella fonte ha `closed = 1` **e** nessuna coordinata di soglia. Il
 filtro non ha perso un dato, ha rifiutato una riga che non c'era.
 
-**Che cosa comporta.** Il **check 10 `landing_runway`** (§8, livello A) può girare solo dove le
-soglie esistono. In Italia, praticamente sempre; nel resto del mondo, due volte su tre. Quindi
-quel check **deve restituire `unavailable` quando la pista non è in cache, mai `reject`**:
-rigettare un atterraggio corretto perché a noi manca un dato sarebbe il peggior tipo di falso
-positivo — quello che il pilota non può né prevedere né contestare con successo.
+**Che cosa ha comportato.** Questa misura ha fatto cambiare la fonte. Alla domanda «l'API di
+IVAO non li ha?» la risposta è sì, e i numeri sono migliori: **22.641 aeroporti** (contro 19.778),
+**190 italiani** (contro 153), la **variazione magnetica su tutti**, e le piste su richiesta che
+coprono tre dei quattro buchi italiani. Vedi **ADR-049**; da lì in poi OurAirports non è più la
+fonte della cache aeroporti.
+
+Resta valida, e anzi rafforzata, la conseguenza sul motore: il **check 10 `landing_runway`**
+(§8, livello A) può girare solo dove le soglie esistono, quindi **deve restituire `unavailable`
+quando la pista non è in cache, mai `reject`**. Rigettare un atterraggio corretto perché a noi
+manca un dato è il peggior tipo di falso positivo — quello che il pilota non può né prevedere né
+contestare con successo.
 
 **Come rifarla.** Avviare l'applicazione con la cache vuota o vecchia, poi:
 

@@ -6,9 +6,10 @@ using TourSystem.Application.Airports;
 namespace TourSystem.Infrastructure.Airports;
 
 /// <summary>
-/// Allinea la cache aeroporti all'avvio, se serve. Non blocca la partenza
-/// dell'applicazione: 16 MB su una linea lenta sono minuti, e un sito che non
-/// risponde perché sta scaricando un CSV è un sito rotto.
+/// Allinea il catalogo aeroporti all'avvio, se serve. Non blocca la partenza
+/// dell'applicazione: 14 MB su una linea lenta sono minuti, e un sito che non
+/// risponde perche' sta scaricando un catalogo e' un sito rotto. Le piste non
+/// si toccano qui: si prendono su richiesta (ADR-049).
 /// <para>
 /// È il posto giusto <b>oggi</b>. Quando ci sara' il cron di Plesk su
 /// <c>/internal/tick</c> (§9.3), questo lavoro si sposta lì: su un hosting
@@ -31,14 +32,14 @@ internal sealed partial class AirportCacheHostedService(
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var sync = scope.ServiceProvider.GetRequiredService<AirportCacheSynchroniser>();
+            var sync = scope.ServiceProvider.GetRequiredService<AirportCatalogueSynchroniser>();
 
             if (!await sync.IsStaleAsync(stoppingToken).ConfigureAwait(false))
             {
                 return;
             }
 
-            await sync.SynchroniseAsync(stoppingToken).ConfigureAwait(false);
+            await sync.SynchroniseAirportsAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

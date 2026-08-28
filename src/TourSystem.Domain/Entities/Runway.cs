@@ -15,10 +15,16 @@ public sealed class Runway
     public double LatThreshold { get; set; }
     public double LonThreshold { get; set; }
 
-    /// <summary>Prua vera in gradi. Nella fonte manca spesso: resta nullable.</summary>
-    public decimal? HeadingDeg { get; set; }
+    /// <summary>
+    /// Prua <b>magnetica</b> in gradi: è il numero dipinto sulla pista.
+    /// Confrontarla con una rotta vera senza applicare la variazione magnetica
+    /// dell'aeroporto è il modo più facile di sbagliare il check 10.
+    /// </summary>
+    public decimal? BearingMagneticDeg { get; set; }
 
     public int? LengthFt { get; set; }
+    public int? WidthFt { get; set; }
+    public int? ElevationFt { get; set; }
 
     public DateTime SyncedAt { get; set; }
 }
