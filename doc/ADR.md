@@ -47,7 +47,7 @@
 | 030 | Il costo di esercizio è ~150 ore l'anno, e va su un ruolo | accettata 28/08/2026 |
 | 031 | I dati mancanti si estraggono dal pannello HQ | accettata 28/08/2026 |
 | 032 | Un subtour è un tour con un padre | accettata 28/08/2026, provata su MariaDB |
-| 033 | Un validatore non decide mai un PIREP proprio | accettata 28/08/2026, imposta dal DB |
+| 033 | **Chi ha una parte in gioco non decide** — PIREP e tour | accettata 28/08/2026; PIREP imposto dal DB, tour dall'applicazione |
 | 034 | Il ricorso passa dalla mail, la revisione resta nel sistema | accettata 28/08/2026 |
 | 035 | La macchina propone; rigetta solo dove la regola è meccanica | accettata 28/08/2026 |
 | 036 | La stagione di rodaggio misura lo scarto macchina-umano | accettata 28/08/2026 |
@@ -59,13 +59,14 @@
 | 042 | Una leg può essere volata in più tratte (diversion) | accettata 28/08/2026, provata su MariaDB |
 | 043 | Pilot Life: pool di leg e rotazioni generate | **accettata e rinviata a F8**; il pool si autoriza già |
 | 044 | I regolamenti pubblicati sono oggetti, non pagine | accettata 28/08/2026, provata su MariaDB |
-| 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026, provata sul campo |
+| 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026 · **scade con**: Pomelo su EF Core 10 |
 | 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
 | 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
-| 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
+| 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026 · **scade con**: la schermata di gestione dei ruoli |
 | 049 | IVAO è la fonte degli aeroporti, OurAirports il paracadute | accettata 28/08/2026, rovescia §8; rettificata in giornata |
 | 050 | Il modello XLSX parla la lingua dello schema | accettata 28/08/2026 |
 | 051 | L'importazione ha due modalità, e non cancella mai da sola | accettata 28/08/2026, completa la 028 |
+| ~~052~~ | Chi scrive un tour non lo approva → **unita alla 033**, stesso principio | ritirata 28/08/2026 |
 
 ---
 
@@ -340,12 +341,10 @@ database di essere creato** — ed era il vincolo citato tre volte come garanzia
 anti-duplicato del progetto. Il file è l'unico dei due che il server sa
 rifiutare.
 
-**Conseguenze.** Alla stesura: 66 tabelle, 86 chiavi esterne, 181 indici, e
-quattordici query degli endpoint provate con `EXPLAIN` senza scansioni complete.
-**Oggi il file è cresciuto con il progetto** — 72 tabelle, 102 chiavi esterne,
-213 indici, 88 CHECK, 8 colonne generate — e i numeri veri si contano sul
-database, non qui: è il senso stesso di questa decisione. Gli invarianti provati
-sono 40.
+**Conseguenze.** I numeri — tabelle, chiavi, indici, CHECK, invarianti provati —
+**non stanno qui**: si contano sul database, ed è il senso stesso di questa
+decisione. Chi li vuole li trova in `CLAUDE.md`, che è il posto da cui si parte, e
+li verifica `db/prova-invarianti.sh`, che è il posto che li impone.
 
 ## ADR-017 — La sessione del tracker si occupa e si rilascia
 
@@ -489,14 +488,14 @@ preferenza.
 **Contesto.** Trenta leg si scrivono in trenta form, oppure si importano.
 
 **Decisione.** Un **modello Excel** con esempi, elenchi a discesa e validazione
-riga per riga è il formato di scambio fra chi scrive i tour e il sistema. Il
-modello della stagione 2027 è già costruito.
+riga per riga è il formato di scambio fra chi scrive i tour e il sistema.
 
-**Perché.** Chi scrive i tour lavora già in un foglio di calcolo. E l'import è
-molto più economico della griglia: la revisione lo stima 1-2 settimane contro
-4-5, con un rischio molto minore.
+**Perché.** Chi scrive i tour lavora già in un foglio di calcolo: non è una scelta
+tecnica, è l'unica che non chiede a nessuno di cambiare mestiere.
 
-**Chiuso il 28/08/2026 da ADR-028**: la griglia non si costruisce affatto.
+**Il seguito sta in tre schede, e qui non si ripete**: la griglia di editing non
+si costruisce (ADR-028), il modello parla la lingua dello schema (ADR-050),
+l'importazione ha due modalità e non cancella mai da sola (ADR-051).
 
 ## ADR-027 — I numeri del regolamento sono parametri, non costanti
 
@@ -519,6 +518,11 @@ vive solo nella configurazione è indistinguibile da una deroga individuale
 disconnessione) e sul Ryanair (25) contro i 15 del regolamento generale: un
 vantaggio reale, che nessuno dei piloti che ne beneficia sa di avere. La
 pubblicazione non è una formalità, è ciò che distingue una regola da un favore.
+
+L'estrazione del 28/08/2026 ha trovato la divergenza anche **nel verso opposto**:
+*SO EDUCATIONAL* pubblica «massimo 2 tratte al giorno» mentre il pannello è
+impostato su `unlimited`. Un regolamento più severo di ciò che il sistema applica
+è meno grave, ma è lo stesso difetto: la verità sta in due posti.
 
 **Non parametrico, per contro:** la regola dei 3 minuti si misura in minuti
 perché GR5 dice minuti, e la regola HQ dei «300 kt sotto 6.000 ft» non si adotta
@@ -620,48 +624,37 @@ per avere un paio di mesi di continuità dimostrata prima che serva. La cosa uti
 di F0 esista una riga. È quindi la prima cosa da fare dopo E7, e toglie rischio
 al calendario invece di aggiungerne.
 
-## ADR-030 — Il costo di esercizio è ~150 ore l'anno, e va su un ruolo
+## ADR-030 — L'esercizio si dichiara, e va su un ruolo
 
-**Contesto.** La proposta quantifica la costruzione (~1.000 ore) e il risparmio
-(500-1.200 ore l'anno) ma non l'esercizio. Un progetto giudicato solo sul costo
-di costruzione è giudicato sulla metà più facile: la costruzione finisce,
-l'esercizio no.
+**Contesto.** La proposta quantificava la costruzione (~1.000 ore) e il risparmio
+(500-1.200 ore l'anno) ma non l'esercizio. Un progetto giudicato solo sul costo di
+costruzione è giudicato sulla metà più facile: la costruzione finisce, l'esercizio
+no.
 
-**Decisione.** Si dichiara un costo di esercizio di **150-170 ore l'anno**, così
-composto:
+**Decisione.** L'esercizio si **dichiara** alla direzione insieme al resto:
+150-170 ore l'anno, voce per voce. **La stima sta in
+[`PROPOSTA.md`](./PROPOSTA.md) §4**, che è il posto dove la legge chi decide; qui
+resta ciò che ne discende, che è la parte che si dimentica.
 
-| Voce | Ore/anno |
-|---|---|
-| Presidio ordinario: archivio, code, anomalie (~1 h a settimana) | 50 |
-| Rilasci e aggiornamenti (.NET, MariaDB, dipendenze), ~1 al mese | 25 |
-| Lavoro stagionale: clonazione, ruleset, chiusura ciclo OD, award | 20 |
-| Incidenti (~6 l'anno, 3 ore l'uno) | 20 |
-| Supporto e formazione a validatori e tour manager | 20 |
-| **Inseguire i cambiamenti di IVAO** (OIDC, API v2, whazzup, catalogo award) | 20 |
+**Conseguenze.** Il rientro non è in discussione — 150 spese contro 500-1.200
+risparmiate. Il problema non è il numero, è **chi le fa**: tre ore a settimana su
+una persona sola sono un punto singolo di rottura più serio delle 1.000 ore di
+costruzione, perché non finiscono mai e non hanno un traguardo che permetta di
+passare la mano. Ne segue che **F6 non è consolidamento facoltativo** — la
+documentazione di deployment è la condizione perché un secondo manutentore possa
+esistere — e che alla direzione va chiesto **un secondo nome**, non solo un
+secondo detentore delle credenziali.
 
-**Perché l'ultima voce conta più delle altre.** È l'unica che non dipende da noi.
-Il sistema poggia su quattro contratti esterni che nessuno ci garantisce; cambiano
-di rado, ma quando cambiano il lavoro non è né negoziabile né rinviabile — e la
-misura di quanto sia vero è che nel 2026 ci siamo già trovati con un endpoint
-award non documentato e un `docs` che risponde 403.
-
-**Conseguenze.** Il rientro resta fra uno e due anni: 500-1.200 ore risparmiate
-contro 150-170 spese, il margine non è in discussione. Il problema non è il
-numero, è **chi le fa**. Tre ore a settimana su una persona sola sono un punto
-singolo di rottura più serio delle 1.000 ore di costruzione, perché non finiscono
-mai e perché non hanno un traguardo che permetta di passare la mano. Ne segue che
-**F6 non è consolidamento facoltativo**: la documentazione di deployment è la
-condizione perché un secondo manutentore possa esistere. E che alla direzione, al
-prossimo giro, va chiesto **un secondo nome**, non solo un secondo detentore
-delle credenziali.
+**Cosa la rimetterebbe in discussione.** Un secondo manutentore che esista
+davvero: da lì il rischio cambia natura, e la stima va rifatta su due persone.
 
 ## ADR-031 — I dati mancanti si estraggono dal pannello HQ, non si ricostruiscono
 
-**Contesto.** Quattro cose mancano per completare il regolamento e per chiudere
-la §1 della proposta: i regolamenti individuali di **11 tour**, i testi dei **12
-template di validazione**, il regolamento dell'**Online Day** e il **numero vero
-delle leg italiane**. La direzione ha detto sì al dato di *Statistics* (§6.3) e ha
-accettato le quindici scelte del ruleset **come dataset iniziale** (§6.4).
+**Contesto.** Quattro cose mancavano per completare il regolamento e per chiudere
+la §1 della proposta: i regolamenti individuali dei tour, i testi dei template di
+validazione, il regolamento dell'**Online Day** e il **numero vero delle leg
+italiane**. La direzione ha detto sì al dato di *Statistics* (§6.3) e ha accettato
+le quindici scelte del ruleset **come dataset iniziale** (§6.4).
 
 **Decisione.** Si estraggono dal pannello admin di HQ **prima di F1** e si
 depositano nel repo come dati di partenza versionati (`data/hq/`), non come prosa
@@ -674,40 +667,16 @@ sono le regole che i piloti italiani hanno vissuto finora. Ricostruirle a memori
 significa cambiarle senza dirlo — che è il difetto che stiamo cercando di
 togliere, non uno da introdurre.
 
-**Conseguenze.** È lavoro manuale di raccolta, non di progettazione: blocca **F1**
-(il seed dei tour e del ruleset), non F0.
+**Fatto il 28/08/2026**, ed è stato il modo più rapido per scoprire quanto la
+memoria fosse sbagliata: i regolamenti attesi erano 11, i tour manager ne
+ricordavano quattordici, **sono 18**. L'estrazione, e le cinque cose impreviste
+che ha trovato, stanno in [`data/hq/README.md`](../data/hq/README.md) — accanto ai
+dati che descrivono, non qui: questa scheda registra la decisione, non il suo
+verbale.
 
-**Fatto il 28/08/2026.** L'estrazione è in `data/hq/`: `statistiche_tour.md` (i
-numeri veri, tour per tour), `general_tour_rules.md` (GR1-GR17 e RR1-RR5),
-`tour_rules_individuali.md` (**18 regolamenti**, non 11: quattordici tour attivi
-più quattro Special Ops inattivi) e `validation_comments.md` (i **12 template**
-attivi più uno disattivato). La §1 della proposta è stata riscritta sui numeri
-misurati.
-
-**Quello che l'estrazione ha trovato e che non era previsto:**
-
-1. **Il regolamento dell'Online Day non esiste.** «General Award Reporting Rules»
-   è **disattivato in tutte e tre le lingue**. Le uniche regole scritte dell'OD
-   stanno dentro due *template di validazione* (290 e 396), cioè in un messaggio
-   al pilota, non in una norma — mentre sull'OD ci sono 31 leg rigettate.
-   → **Scritto il 28/08/2026**: [`REGOLAMENTO_OD.md`](./REGOLAMENTO_OD.md), OD1-OD12
-   in italiano e inglese, con i parametri raccolti in una tabella sola. È una
-   **bozza per il FOD**: tre scelte sono mie e vanno confermate (un punto per
-   occorrenza; trenta giorni per contestare; il Regolamento Generale dei Tour non
-   si applica), e due cose vanno fornite — le soglie di punti del ciclo e
-   l'indirizzo a cui si contesta.
-2. **Il regolamento pubblicato e la configurazione divergono in due punti**, non
-   uno: il tempo di disconnessione (Cargo 20', Ryanair 25' contro i 15' di GR7)
-   non compare in **nessun** regolamento individuale, e *SO EDUCATIONAL* pubblica
-   «massimo 2 tratte al giorno» mentre il pannello è impostato su **unlimited**.
-   ADR-027 non era una precauzione teorica.
-3. **`FL660` come quota massima su undici tour su quattordici è una regola vuota**:
-   nessun aeromobile di quei tour ci arriva. Va sostituita da un valore vero o
-   tolta.
-4. **Una regola che il modello non sa esprimere**: la *lista nera* di callsign del
-   Vintage Jet Tour (quattro voli Itavia con incidenti mortali, vietati su IVAO).
-   `leg_callsign_rule` esprime il permesso, non il divieto.
-5. **`to be modified` è di fatto morto**: 2 casi su 6.975.
+**Conseguenze.** Era lavoro manuale di raccolta, non di progettazione: bloccava
+**F1** (il seed dei tour e del ruleset), non F0. La §1 della proposta è stata
+riscritta sui numeri misurati.
 
 ## ADR-032 — Un subtour è un tour con un padre
 
@@ -758,27 +727,73 @@ regolamento**, altrimenti è un vantaggio che conosce solo chi se ne accorge.
 **e** di subtour: qui il contenitore è puro per scelta, e servirebbe rivedere il
 completamento («n subtour *e* k leg») e tutte le schermate di progresso.
 
-## ADR-033 — Un validatore non decide mai un PIREP proprio
+## ADR-033 — Chi ha una parte in gioco non decide
 
-**Contesto.** I sette validatori italiani sono anche piloti. La revisione l'aveva
-segnalato; fino al 28/08/2026 non esisteva **una sola riga** che lo impedisse, né
-nello schema né nell'applicazione.
+**Contesto.** Succede in due posti, ed è la stessa cosa due volte. I sette
+validatori italiani **sono anche piloti**: niente impediva a uno di prendere in
+carico e accettare il proprio PIREP. E i tour manager **scrivono i tour e li
+pubblicano**: niente impediva a uno di approvare il proprio. Nel secondo caso era
+peggio, perché `TourPublisher` la garanzia la **dichiarava in un commento** —
+«il secondo staff che approva è una persona diversa da chi ha scritto il tour» —
+mentre nessuna riga la imponeva, `reviewed_by` restava vuota e da `draft` si
+andava a `published` in un gesto. La revisione l'aveva segnalato (B4 e B12);
+fino al 28/08/2026 non esisteva una sola riga che lo impedisse.
 
-**Decisione.** Un validatore non può prendere in carico né decidere un PIREP in
-cui è lui il pilota. Vale anche per il proprio Online Day: né la presa in carico
-della disputa, né l'override.
+**Decisione.** Un principio, applicato due volte con **due meccanismi diversi**.
 
-**Perché.** «Nessuna deroga individuale» (ADR-007) è la politica dichiarata del
-progetto. Questa sarebbe stata la deroga più visibile di tutte — e la prima che
-qualcuno avrebbe notato, probabilmente dopo averla usata.
+| | Chi non decide | Come | Deroga |
+|---|---|---|---|
+| **PIREP** | chi ha volato | vincolo di riga: `assigned_to_vid <> pilot_vid`, `decided_by_vid <> pilot_vid`, e gli analoghi su `activity_participation` | **nessuna** |
+| **Tour** | chi l'ha scritto | controllo applicativo: da `review`, e `created_by <> chi pubblica` | `Division:AllowSelfApproval` |
 
-**Conseguenze.** È un **vincolo di riga**, non un controllo applicativo:
-`assigned_to_vid <> pilot_vid` e `decided_by_vid <> pilot_vid` su `pirep`, gli
-analoghi su `activity_participation`. Provato: quattro violazioni, quattro
+Sul tour, **pubblicare è approvare**: non c'è un passo di approvazione separato, e
+chi pubblica finisce in `reviewed_by`/`reviewed_at`. Tornare in bozza azzera
+l'approvazione, perché tenerla sarebbe la firma di qualcuno sotto un testo che poi
+è cambiato.
+
+**Perché il principio.** «Nessuna deroga individuale» (ADR-007) è la politica
+dichiarata del progetto. Questa sarebbe stata la deroga più visibile di tutte — e
+la prima che qualcuno avrebbe notato, probabilmente dopo averla usata.
+
+**Perché i due meccanismi non sono lo stesso.** È la parte che conta, e prima di
+questa scheda non era scritta da nessuna parte.
+
+- Sul **PIREP** non serve una via d'uscita: con sette validatori, un PIREP di un
+  validatore ne ha sempre sei che possono lavorarlo, quindi nessun rischio di
+  stallo. E la decisione su un PIREP **finisce in un fascicolo disciplinare**
+  (ADR-041): è il posto dove l'imparzialità non si negozia. Quindi il divieto sta
+  nel database, dove nessuno lo può spegnere.
+- Sul **tour** una via d'uscita serve: il progetto si distribuisce per fork
+  (ADR-002) e una divisione può avere **un solo tour manager**. Un vincolo di riga
+  renderebbe il sistema inutilizzabile proprio per chi ha meno persone, cioè per
+  chi ha più bisogno che funzioni. Quindi è un controllo applicativo con
+  un'impostazione, e il default è la protezione: **chi non ci ha pensato la
+  riceve**, chi la spegne fa una scelta.
+
+**Perché la deroga non si nasconde.** Con l'autoapprovazione accesa `created_by` e
+`reviewed_by` coincidono, e l'audit registra `self_approved`. Il giorno che si
+chiede «chi ha approvato questo tour», la risposta non è mai «non si sa».
+
+**Perché non si controlla quando l'autore è ignoto.** Se `created_by` è nullo non
+si pretende un altro approvatore: bloccare renderebbe impubblicabile ogni tour
+nato prima che la colonna venisse popolata, e la regola diventerebbe un ostacolo
+invece di una garanzia. L'import e la clonazione la popolano sempre.
+
+**Cosa la rimetterebbe in discussione.** Un flusso di revisione vero, con un passo
+di approvazione distinto dalla pubblicazione: allora `reviewed_by` smetterebbe di
+essere «chi ha pubblicato» e diventerebbe «chi ha detto di sì», che sono due cose
+diverse. Quello che **non** deve rimetterla in discussione è una richiesta di
+estendere `AllowSelfApproval` ai PIREP: la differenza fra un tour e un
+provvedimento disciplinare è la ragione per cui i due meccanismi sono diversi.
+
+**Conseguenze.** Il vincolo sul PIREP è provato: quattro violazioni, quattro
 rifiuti del server (`invarianti.test.sql`, casi 26-28). Ne segue che la coda deve
 **nascondere** al validatore i propri PIREP invece di mostrarglieli e farlo
-sbattere contro un errore, e che con sette validatori un PIREP di un validatore
-ha sei persone che possono lavorarlo: nessun rischio di stallo.
+sbattere contro un errore — e, allo stesso modo, la schermata di pubblicazione
+nasconde il pulsante invece di lasciarlo premere. Con il default, un tour manager
+solo **non può pubblicare**: è voluto, e la schermata glielo dice.
+`Division:AllowSelfApproval` va deciso al primo deploy; per IVAO Italy resta
+`false`, che è il motivo per cui il ruolo `tour_manager` esiste al plurale.
 
 ## ADR-034 — Il ricorso passa dalla mail, la revisione resta nel sistema
 

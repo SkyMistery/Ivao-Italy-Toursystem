@@ -5,7 +5,8 @@ Sostituisce l'uso del back-office di HQ (`tours.th.ivao.aero`) per i tour divisi
 Gira su `tours.it.ivao.aero`, **.NET 10 + Blazor Server + EF Core + MariaDB 11.4** sul Plesk
 della divisione. Proposta **approvata dalla direzione il 28/08/2026**.
 
-**A che punto siamo:** F0 completa tranne il deploy, F1 completa. 121 test verdi.
+**A che punto siamo:** F0 completa tranne il deploy, F1 completa. **161 test verdi**
+(64 unitari + 97 su MariaDB vera), più lo schema e i 40 invarianti provati dalla CI.
 Il repository è sotto git dal 28/08/2026.
 
 ## Dove sta la verità
@@ -15,13 +16,15 @@ Il repository è sotto git dal 28/08/2026.
 | `db/schema.sql` | **Lo schema.** 72 tabelle, 102 FK, 213 indici, 88 CHECK, 8 colonne generate | Se diverge dalla prosa, **vince il file**: è l'unico dei due che il server sa rifiutare |
 | `db/evoluzioni/` | Script numerati per i database già creati | Ogni modifica allo schema ne aggiunge uno, **e** aggiorna `schema.sql` |
 | `db/invarianti.test.sql` | 40 violazioni che il server respinge | Ogni invariante nuovo si aggiunge qui, e deve **fallire** se lo si rompe |
+| `db/prova-invarianti.sh` | L'esecutore di quella regola: carica lo schema pulito, conta i rifiuti | Gira in CI e in locale. Il numero atteso è **esatto**, non un minimo |
 | `doc/ADR.md` | **51 decisioni**, con il perché e cosa le rimetterebbe in discussione | Si legge prima di cambiare idea su qualcosa |
 | `doc/ARCHITETTURA.md` | Il progetto tecnico (176 KB) | Non si dà da leggere a nessuno; si consulta per sezione |
 | `doc/VERIFICHE.md` | Otto misure sul campo, con il metodo per rifarle | Le misure vanno qui, non nell'ADR |
+| `doc/METODO.md` | **Come non ricascarci**: tre regole, un cancello, una domanda | Si legge prima di aprire una fase nuova. È corto apposta |
 | `doc/PROPOSTA.md` | Le 5 pagine per la direzione | È il contratto: dice cosa abbiamo promesso |
 | `doc/RULESET_PROPOSTA_IT.md` · `doc/REGOLAMENTO_OD.md` | Regole GR/RR/IR · regolamento OD | |
-| `data/hq/` | Estrazione dal pannello HQ del 28/08 | I numeri veri, 18 regolamenti, 12 template |
-| `authoring/` | Modello XLSX 2027 + generatore Python | Il formato di scambio con i tour manager (ADR-026, ADR-050) |
+| `data/hq/` | Estrazione dal pannello HQ del 28/08 | I numeri veri, 18 regolamenti, 12 template. Il `README.md` elenca **le cinque cose impreviste** che ha trovato |
+| `authoring/` | Modello XLSX 2027 + generatore Python | Il formato di scambio con i tour manager (ADR-026, ADR-050, ADR-051) |
 
 ## Dove sta il codice
 
@@ -38,7 +41,9 @@ IvaoTourSystem.slnx
 
 **Cosa funziona già:** login IVAO con i ruoli derivati dalle cariche · audit · i18n IT/EN ·
 catalogo aeroporti e piste · importazione XLSX con anteprima delle differenze · form di modifica
-della leg · clonazione della stagione · workflow di pubblicazione con i controlli di §11bis.
+della leg · clonazione della stagione · workflow di pubblicazione con i controlli di §11bis e la
+**regola dei quattro occhi** (ADR-033: chi scrive un tour non lo approva, salvo che
+`Division:AllowSelfApproval` lo consenta — per le divisioni con un solo tour manager).
 
 ## Come si fa girare
 
@@ -47,7 +52,13 @@ docker compose up -d                                    # MariaDB 11.4, porta 33
 dotnet run --project "src/TourSystem.Web" --urls "https://localhost:7009"
 dotnet test tests/TourSystem.UnitTests/TourSystem.UnitTests.csproj
 dotnet test tests/TourSystem.IntegrationTests/TourSystem.IntegrationTests.csproj   # vuole il container
+
+MARIADB="docker exec -i toursystem-db mariadb" bash db/prova-invarianti.sh   # le 40 violazioni
 ```
+
+Gli stessi tre passi girano in CI (`.github/workflows/ci.yml`): schema su MariaDB 11.4,
+invarianti, build senza warning e tutti i test. **Se il repository non finisce su GitHub, i tre
+passi si traducono riga per riga** — vedi l'intestazione del workflow.
 
 Le credenziali IVAO stanno in `dotnet user-secrets` sul progetto Web (`Ivao:ClientId`,
 `Ivao:ClientSecret`), **mai nel repository**. Quelle attuali sono temporanee e vanno sostituite.
@@ -64,11 +75,21 @@ I due test che parlano con l'API vera si saltano da soli se in ambiente mancano
    divisione, sovrascrivibile dal tour, e **da pubblicare** quando si scosta.
 3. **Ogni decisione va nell'ADR con il perché**, comprese quelle di non fare qualcosa. Il
    documento è già stato rifatto una volta perché accresceva e non toglieva mai: **ogni aggiunta
-   ne sposti un'altra**. ⚠️ *Debito aperto: sette schede aggiunte (045-051) senza toglierne
-   nessuna.*
+   ne sposti un'altra** — e «spostare» va preso alla lettera: ciò che esce deve **atterrare da
+   qualche parte**, perché il valore di questo ADR è la memoria di trappole che nessuno
+   ricostruirebbe. ⚠️ *Debito: le sette schede 045-051 restano tutte vive, quindi non si
+   scaricano cancellando. Il 28/08 si è pagato in peso invece che in numero: la 052 è rientrata
+   nella 033 (stesso principio), la stima delle ore della 030 è andata in PROPOSTA §4, il
+   verbale dell'estrazione della 031 in `data/hq/README.md`, e la 016 e la 026 hanno perso la
+   parte stantia. La 045 e la 048 ora dichiarano nell'indice **con che cosa scadono**: usciranno
+   da sole.*
 4. **Provare, non supporre.** Otto verifiche sul campo hanno ribaltato tre scelte di
    progetto. Lo schema si carica su MariaDB vera prima di dire che funziona, e il codice che
    parla con IVAO si prova contro IVAO.
+5. **Un commento che descrive un comportamento o ha un test, o si cancella** ([`METODO.md`](doc/METODO.md)).
+   Il difetto che questo progetto produce davvero non è il codice sciatto: è la **prosa che
+   corre più veloce del codice**. Il 28/08/2026 cinque commenti descrivevano garanzie che non
+   c'erano — e tre le ha trovate il primo test che le guardava.
 
 ## Le otto regole che il database NON impone
 
@@ -76,6 +97,11 @@ Stanno in `ARCHITETTURA.md` §11bis. **Sono implementate** in
 `SeasonPlanInterpreter` (import) e `TourPublicationChecker` (pubblicazione): le regole 1, 2, 3, 5
 e 7 bloccano, la 8 non è verificabile e si mostra come elenco dei parametri scostati.
 Le 4 e 6 restano da fare, e riguardano l'archiviazione delle stagioni e le attività (F4).
+
+⚠️ Le regole 1, 2, 3 e 5 vivono **in due posti** — l'interprete guarda il file, il checker
+guarda il database — e servono entrambi. `Regole11bisTests` costruisce ogni violazione due volte
+e pretende che tutte e due la fermino: non toglie la duplicazione, rende **rumorosa la
+divergenza**. Al primo giro ha trovato un contenitore che non era importabile affatto.
 
 ## Trappole trovate sul campo — costano mezza giornata a riscoprirle
 

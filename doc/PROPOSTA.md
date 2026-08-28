@@ -146,13 +146,29 @@ Il rientro è **fra uno e due anni**: 500-1.200 ore l'anno liberate contro mille
 di costruzione.
 
 Va aggiunto il costo di **esercizio**, che ora è quantificato: **150-170 ore
-l'anno** — presidio, rilasci, lavoro stagionale, incidenti, supporto, e
-l'inseguimento dei cambiamenti delle API di IVAO. Il margine regge senza
-discussione (150 spese contro 500-1.200 risparmiate); quello che il numero dice
-davvero è un'altra cosa: **tre ore alla settimana, per sempre, su una persona
-sola**. È un rischio più serio delle mille ore di costruzione, perché la
-costruzione a un certo punto finisce. Il dettaglio è in
-[`ADR.md`](./ADR.md) (ADR-030), e da lì viene la richiesta di un secondo nome.
+l'anno**, così composte.
+
+| Voce | Ore/anno |
+|---|---|
+| Presidio ordinario: archivio, code, anomalie (~1 h a settimana) | 50 |
+| Rilasci e aggiornamenti (.NET, MariaDB, dipendenze), ~1 al mese | 25 |
+| Lavoro stagionale: clonazione, ruleset, chiusura ciclo OD, award | 20 |
+| Incidenti (~6 l'anno, 3 ore l'uno) | 20 |
+| Supporto e formazione a validatori e tour manager | 20 |
+| **Inseguire i cambiamenti di IVAO** (OIDC, API v2, whazzup, catalogo award) | 20 |
+
+L'ultima voce conta più delle altre perché **è l'unica che non dipende da noi**:
+il sistema poggia su quattro contratti esterni che nessuno ci garantisce, cambiano
+di rado, e quando cambiano il lavoro non è né negoziabile né rinviabile. Nel 2026
+ci siamo già trovati con un endpoint award non documentato e un `docs` che
+risponde 403.
+
+Il margine regge senza discussione — 150 spese contro 500-1.200 risparmiate — ma
+quello che il numero dice davvero è un'altra cosa: **tre ore alla settimana, per
+sempre, su una persona sola**. È un rischio più serio delle mille ore di
+costruzione, perché la costruzione a un certo punto finisce e questo no. Da qui
+vengono due conseguenze, in [`ADR.md`](./ADR.md) (ADR-030): la richiesta di un
+secondo nome, e il fatto che **F6 non sia consolidamento facoltativo**.
 
 **Il rischio vero non è tecnico, è di tenuta:** un progetto da mille ore portato
 avanti nei ritagli da una persona sola si può arenare. La risposta è la

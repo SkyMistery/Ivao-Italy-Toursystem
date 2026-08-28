@@ -916,6 +916,12 @@ draft ──► review (secondo staff approva) ──► scheduled (publish_at) 
                                                       solo amendment con motivo + audit
 ```
 
+**«Secondo staff» è una regola, non una figura retorica** (ADR-033). Chi pubblica approva, e
+finisce in `reviewed_by`: con l'impostazione predefinita non può essere l'autore del tour, e
+`draft → published` diretto è rifiutato. Una divisione con **un solo tour manager** accende
+`Division:AllowSelfApproval` e le due condizioni cadono — ma l'audit registra `self_approved`,
+e `created_by` e `reviewed_by` coincidono in chiaro. Tornare in bozza azzera l'approvazione.
+
 Questo è il punto in cui si recupera più tempo in assoluto: oggi trenta leg significano
 trenta form compilate a mano, senza rete di sicurezza.
 
@@ -2615,6 +2621,19 @@ poco, ma è molto più di niente — ed è esattamente il difetto trovato sul ca
 (Cargo 20 minuti, Ryanair 25, contro i 15 del regolamento generale, e nessuno dei due scritto
 da nessuna parte).
 
+**Dove vivono, e perché in due posti.** Le regole 1, 2, 3 e 5 sono implementate **due volte**:
+in `SeasonPlanInterpreter`, che guarda il file prima di scrivere, e in
+`TourPublicationChecker`, che guarda il database prima di pubblicare. Servono entrambe — un
+tour si costruisce anche senza passare da un file — ma due implementazioni della stessa regola
+si allontanano in silenzio. `Regole11bisTests` le mette **una accanto all'altra**: ogni
+violazione si costruisce due volte, in un foglio e in una tabella, e tutte e due devono
+fermarla. Non toglie la duplicazione: rende rumorosa la divergenza, che è la cosa che fa danno.
+La prima volta che è girato ha trovato un contenitore che **non era importabile affatto** —
+l'interprete pretendeva `required_legs`, e lo schema lo vieta sui contenitori.
+
+La 7 sta solo nella pubblicazione (sul file non c'è ancora il testo). Le **4 e 6 non sono
+implementate**: riguardano l'archiviazione delle stagioni e le attività, e arrivano con F4.
+
 ---
 
 ## 12. Piano di realizzazione a fasi
@@ -2626,8 +2645,10 @@ ci lavora nei ritagli.
 > login IVAO con i ruoli dalle cariche, configurazione di divisione, i18n con inglese
 > obbligatorio, audit, client API IVAO, catalogo aeroporti e piste. **F1 fatta**: import XLSX
 > idempotente con anteprima delle differenze, form di modifica della leg, clonazione della
-> stagione, workflow di pubblicazione con i controlli di §11bis. 121 test, di cui 70 su MariaDB
-> vera. Il codice sta in `src/`, l'orientamento in `CLAUDE.md`.
+> stagione, workflow di pubblicazione con i controlli di §11bis e la regola dei quattro occhi
+> (ADR-033). 161 test, di cui 97 su MariaDB vera, più lo schema e i 40 invarianti provati da
+> `db/prova-invarianti.sh`. Il codice sta in `src/`, l'orientamento in `CLAUDE.md`, il metodo
+> in [`METODO.md`](./METODO.md).
 
 | Fase | Contenuto | Valore alla fine della fase | Stima |
 |---|---|---|---|
