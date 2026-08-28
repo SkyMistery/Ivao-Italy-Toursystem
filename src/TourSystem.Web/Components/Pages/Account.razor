@@ -1,0 +1,29 @@
+@page "/account"
+@using System.Security.Claims
+
+<PageTitle>Account</PageTitle>
+
+<h1>Account</h1>
+
+<AuthorizeView>
+    <Authorized>
+        <p>Autenticato come <strong>@context.User.Identity?.Name</strong>.</p>
+        <table>
+            <thead><tr><th>claim</th><th>valore</th></tr></thead>
+            <tbody>
+                @foreach (var claim in context.User.Claims)
+                {
+                    <tr><td><code>@claim.Type</code></td><td>@claim.Value</td></tr>
+                }
+            </tbody>
+        </table>
+        <form action="/logout" method="post">
+            <AntiforgeryToken />
+            <button type="submit">Esci</button>
+        </form>
+    </Authorized>
+    <NotAuthorized>
+        <p>Non autenticato.</p>
+        <a href="/login?returnUrl=/account">Entra con il VID IVAO</a>
+    </NotAuthorized>
+</AuthorizeView>

@@ -1,27 +1,56 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using TourSystem.Web.Authentication;
 using TourSystem.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddIvaoAuthentication(builder.Configuration);
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseAntiforgery();
+
+// Il login manda a IVAO; il ritorno atterra su returnUrl, che accettiamo solo
+// se è un percorso di questo sito: un redirect aperto è un regalo a chi vuole
+// far atterrare un utente autenticato altrove.
+app.MapGet("/login", (HttpContext http, string? returnUrl) =>
+    Results.Challenge(
+        new AuthenticationProperties { RedirectUri = LocalPathOr(returnUrl, "/") },
+        [IvaoAuthenticationExtensions.Scheme]));
+
+app.MapPost("/logout", (HttpContext http) =>
+    Results.SignOut(
+        new AuthenticationProperties { RedirectUri = "/" },
+        [CookieAuthenticationDefaults.AuthenticationScheme, IvaoAuthenticationExtensions.Scheme]));
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+static string LocalPathOr(string? candidate, string fallback) =>
+    !string.IsNullOrEmpty(candidate)
+    && Uri.IsWellFormedUriString(candidate, UriKind.Relative)
+    && candidate.StartsWith('/')
+    && !candidate.StartsWith("//", StringComparison.Ordinal)
+        ? candidate
+        : fallback;
+
+/// <summary>Reso visibile ai test di integrazione (WebApplicationFactory).</summary>
+public partial class Program;
