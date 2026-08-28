@@ -22,6 +22,8 @@ Il repository è sotto git dal 28/08/2026.
 | `doc/VERIFICHE.md` | Otto misure sul campo, con il metodo per rifarle | Le misure vanno qui, non nell'ADR |
 | `doc/METODO.md` | **Come non ricascarci**: tre regole, un cancello, una domanda | Si legge prima di aprire una fase nuova. È corto apposta |
 | `doc/PROPOSTA.md` | Le 5 pagine per la direzione | È il contratto: dice cosa abbiamo promesso |
+| `doc/REVISIONE.md` | La revisione critica del 27/08: rilievi A/B/C/D | È una **lista di lavoro**, non un saggio. Le B ancora aperte sono il grosso di F2 |
+| `doc/ARCHIVIO_ATC.md` | Il poller ATC di `atc.it.ivao.aero` (ADR-029) | Va in produzione **entro novembre 2026**: la continuità dell'archivio non si recupera |
 | `doc/RULESET_PROPOSTA_IT.md` · `doc/REGOLAMENTO_OD.md` | Regole GR/RR/IR · regolamento OD | |
 | `data/hq/` | Estrazione dal pannello HQ del 28/08 | I numeri veri, 18 regolamenti, 12 template. Il `README.md` elenca **le cinque cose impreviste** che ha trovato |
 | `authoring/` | Modello XLSX 2027 + generatore Python | Il formato di scambio con i tour manager (ADR-026, ADR-050, ADR-051) |
@@ -36,7 +38,7 @@ IvaoTourSystem.slnx
 ├── src/TourSystem.Infrastructure/  EF Core, client API IVAO, import/export, audit
 ├── src/TourSystem.Web/             Blazor Web App: login OIDC, back-office staff
 ├── src/TourSystem.Contracts/       DTO del contratto agent — vuoto, arriva con F3b
-└── tests/                          51 unitari + 70 di integrazione su MariaDB vera
+└── tests/                          64 unitari + 97 di integrazione su MariaDB vera
 ```
 
 **Cosa funziona già:** login IVAO con i ruoli derivati dalle cariche · audit · i18n IT/EN ·
@@ -69,7 +71,7 @@ Le credenziali IVAO stanno in `dotnet user-secrets` sul progetto Web (`Ivao:Clie
 I due test che parlano con l'API vera si saltano da soli se in ambiente mancano
 `TOURSYSTEM_IVAO_CLIENT_ID` e `TOURSYSTEM_IVAO_CLIENT_SECRET`.
 
-## Come si lavora qui — quattro abitudini che il progetto si è dato
+## Come si lavora qui — cinque abitudini che il progetto si è dato
 
 1. **Se il server può rifiutarlo, lo rifiuta il server.** Non controlli applicativi dove un
    CHECK o una FK composita bastano. Lo schema usa spesso colonne generate STORED per le unicità
@@ -93,7 +95,8 @@ I due test che parlano con l'API vera si saltano da soli se in ambiente mancano
 5. **Un commento che descrive un comportamento o ha un test, o si cancella** ([`METODO.md`](doc/METODO.md)).
    Il difetto che questo progetto produce davvero non è il codice sciatto: è la **prosa che
    corre più veloce del codice**. Il 28/08/2026 cinque commenti descrivevano garanzie che non
-   c'erano — e tre le ha trovate il primo test che le guardava.
+   c'erano — e tre le ha trovate il primo test che le guardava. Poi la CI ne ha trovati altri
+   due che **non erano invisibili: erano verdi**, cioè provati nel posto sbagliato.
 
 ## Le otto regole che il database NON impone
 
@@ -120,6 +123,14 @@ divergenza**. Al primo giro ha trovato un contenitore che non era importabile af
   uno scope per operazione, mai iniettano un `DbContext`.
 - **Nel file di stagione, una riga che comincia con `#` è un commento** — esempi e note. Senza
   quella convenzione il modello vuoto produceva ventiquattro tour fatti di note.
+- **Su Linux una cultura inventata non solleva: la fabbrica.** .NET usa ICU fuori da Windows, e
+  `CultureInfo.GetCultureInfo("zz-QQ-nonexiste")` torna una cultura buona invece di
+  `CultureNotFoundException`. Il codice che valida le lingue chiede l'appartenenza a
+  `GetCultures(AllCultures)`, non prova a costruirla. ⚠️ **Il Plesk è Linux, il PC di sviluppo
+  no**: qualunque comportamento che dipende dalla piattaforma va provato in CI, non qui.
+- **Un test che si appoggia a dati che nessuno ha messo lì apposta non prova quello che dice.**
+  Dodici test di integrazione cercavano aeroporti in `airport_cache`, piena sul PC di sviluppo
+  perché l'app l'aveva sincronizzata. `CatalogoDiProva` li semina il test stesso.
 
 ## Che cosa manca
 
