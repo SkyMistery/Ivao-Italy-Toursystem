@@ -77,18 +77,29 @@ public static class SupportedLanguages
         return Fallback;
     }
 
-    private static bool IsKnownCulture(string tag)
-    {
-        try
-        {
-            // Le culture inventate non devono arrivare al middleware: lì
-            // diventerebbero un'eccezione all'avvio invece di una riga ignorata.
-            CultureInfo.GetCultureInfo(tag);
-            return true;
-        }
-        catch (CultureNotFoundException)
-        {
-            return false;
-        }
-    }
+    /// <summary>
+    /// L'elenco chiuso delle culture che la piattaforma conosce davvero.
+    /// <para>
+    /// ⚠️ Qui c'era un <c>try/catch</c> su <c>CultureInfo.GetCultureInfo</c>, e
+    /// <b>funzionava solo su Windows</b>. Su Linux — cioè sul Plesk, cioè in
+    /// produzione — .NET usa ICU, che una cultura inventata non la rifiuta: se
+    /// la <i>fabbrica</i>. <c>zz-QQ-nonexiste</c> tornava indietro come lingua
+    /// valida, e un refuso in <c>Division:Languages</c> sarebbe diventato una
+    /// lingua nell'interfaccia invece di una riga scartata. Lo ha trovato la
+    /// prima esecuzione della CI, che gira su ubuntu: sulla macchina di
+    /// sviluppo il test era verde.
+    /// </para>
+    /// <para>
+    /// L'appartenenza a un insieme non ha questo problema: non dipende da come
+    /// la piattaforma reagisce a un nome che non conosce, ma da cosa dichiara di
+    /// conoscere.
+    /// </para>
+    /// </summary>
+    private static readonly HashSet<string> CultureNote = new(
+        CultureInfo.GetCultures(CultureTypes.AllCultures)
+            .Select(c => c.Name)
+            .Where(n => n.Length > 0),
+        StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsKnownCulture(string tag) => CultureNote.Contains(tag);
 }

@@ -32,6 +32,8 @@ public sealed class LegEditorTests
 
     private static async Task<Leg> SeedAsync(TourSystemDbContext db, string status = TourStatuses.Draft)
     {
+        await CatalogoDiProva.AssicuraAsync(db, Ct);
+
         var division = new Division
         {
             Code = "ZU", Name = "Divisione di prova", Timezone = "UTC",

@@ -59,6 +59,8 @@ public sealed class TourPublicationTests
         int? requiredNm = null,
         int? scrittoDa = null)
     {
+        await CatalogoDiProva.AssicuraAsync(db, Ct);
+
         var division = new Division
         {
             Code = "ZS", Name = "Divisione di prova", Timezone = "UTC",

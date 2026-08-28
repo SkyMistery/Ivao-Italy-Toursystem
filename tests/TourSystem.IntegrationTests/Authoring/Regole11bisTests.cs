@@ -84,6 +84,8 @@ public sealed class Regole11bisTests
 
     private static async Task<Season> SeedStagioneAsync(TourSystemDbContext db)
     {
+        await CatalogoDiProva.AssicuraAsync(db, Ct);
+
         var division = new Division
         {
             Code = "ZU", Name = "Divisione di prova", Timezone = "UTC",
