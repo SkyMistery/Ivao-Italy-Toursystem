@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Infrastructure;
 using TourSystem.Web.Authentication;
@@ -12,6 +13,11 @@ builder.Services.AddRazorComponents()
 
 var division = builder.Configuration.GetSection(DivisionOptions.SectionName)
     .Get<DivisionOptions>() ?? new DivisionOptions();
+
+// Registrato PRIMA della persistenza: quella usa TryAdd per l'attore di
+// sistema, quindi chi arriva prima vince e qui vogliamo quello vero.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActorAccessor, HttpContextActorAccessor>();
 
 builder.Services.AddTourSystemPersistence(
     builder.Configuration.GetConnectionString("TourSystem")

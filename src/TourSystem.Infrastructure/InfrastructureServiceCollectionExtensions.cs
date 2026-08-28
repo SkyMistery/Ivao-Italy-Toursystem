@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Domain.Entities;
+using TourSystem.Infrastructure.Auditing;
 using TourSystem.Infrastructure.Identity;
 using TourSystem.Infrastructure.Persistence;
 
@@ -28,7 +31,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddDbContext<TourSystemDbContext>(options =>
             options.UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))));
 
+        services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ILoginProvisioner, LoginProvisioner>();
+
+        // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce
+        // questa registrazione con una che legge l'utente e l'IP dalla richiesta.
+        services.TryAddScoped<ICurrentActorAccessor, SystemActorAccessor>();
 
         return services;
     }

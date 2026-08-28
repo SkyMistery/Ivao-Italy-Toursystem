@@ -61,6 +61,7 @@
 | 044 | I regolamenti pubblicati sono oggetti, non pagine | accettata 28/08/2026, provata su MariaDB |
 | 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026, provata sul campo |
 | 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
+| 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
 
 ---
 
@@ -1321,6 +1322,35 @@ cariche IVAO arrivano **dentro l'id_token** come claim
 chiamata separata all'API. Va detto nella documentazione di deployment che il login IVAO non usa
 il nonce e perché — chi eredita il sistema, o chi lo forka, non deve dedurlo da
 una riga di configurazione.
+
+## ADR-047 — L'audit registra i cambiamenti, non gli accessi
+
+**Contesto.** `audit_log` nasce dal principio 13 di §3, «tutto è audit». Scritto
+così, si presta a due letture: registrare ogni *azione* — login compresi — o
+registrare ogni *modifica dei dati*.
+
+**Decisione.** Ci va **ciò che cambia lo stato**: chi ha concesso o revocato un
+ruolo, chi ha pubblicato un tour, chi ha deciso un PIREP. **Il login non ci va**:
+resta in `app_user.last_login_at`, e il fatto che qualcuno sia entrato non è un
+cambiamento di cui rendere conto. Le righe si scrivono nella **stessa
+transazione** della modifica che descrivono. Quando ad agire è il sistema —
+la derivazione dei ruoli dalle cariche non ha un autore umano — `actor_vid`
+resta **NULL**, e la colonna è nullable proprio per questo.
+
+**Perché.** Un audit che registra anche gli accessi diventa illeggibile nel giro
+di una stagione: a ~20.000 validazioni l'anno, cercare *chi ha tolto quel ruolo*
+in mezzo alle righe di login è la ragione per cui gli audit non si guardano. E
+un audit che si possa salvare separatamente dalla modifica prima o poi racconta
+una cosa mai avvenuta: o si salvano insieme, o non serve a niente.
+
+**Cosa la rimetterebbe in discussione.** Un obbligo di conformità che chieda la
+tracciabilità degli accessi. In quel caso non si allarga `audit_log`: si aggiunge
+un log separato, come già fa `dossier_access_log` per il fascicolo (§11.2).
+
+**Conseguenze.** Nessuna riga di audit per un login che non cambia nulla — c'è
+un test che lo pretende. `actor_vid` NULL va letto come «il sistema», e le
+schermate che mostreranno l'audit devono dirlo a parole, non lasciare una cella
+vuota.
 
 ---
 

@@ -2,12 +2,18 @@ using System.Text.RegularExpressions;
 
 namespace TourSystem.Application.Authorization;
 
-/// <summary>Esito della mappatura: cosa si ha, e cosa si potrebbe ricevere.</summary>
+/// <summary>Esito della mappatura: cosa si ha, cosa si potrebbe ricevere, e da dove viene.</summary>
 /// <param name="Granted">Ruoli derivati dalle cariche, da scrivere con <c>source='staff_position'</c>.</param>
 /// <param name="EligibleForManualGrant">Ruoli che a questa persona si possono assegnare a mano.</param>
+/// <param name="GrantedBy">
+/// Per ogni ruolo, la carica che l'ha prodotto. Finisce in <c>user_role.source_ref</c>,
+/// che è <c>VARCHAR(32)</c>: ci sta un codice solo, non l'elenco — ed è giusto così,
+/// perché la domanda a cui deve rispondere è «perché costui è tour manager?».
+/// </param>
 public sealed record RoleDerivation(
     IReadOnlySet<string> Granted,
-    IReadOnlySet<string> EligibleForManualGrant);
+    IReadOnlySet<string> EligibleForManualGrant,
+    IReadOnlyDictionary<string, string> GrantedBy);
 
 /// <summary>
 /// Traduce le cariche IVAO in ruoli locali (ADR-006). Funzione pura: nessun
@@ -42,6 +48,7 @@ public static class StaffPositionRoleMapper
         var held = positions.ToArray();
         var granted = new HashSet<string>(StringComparer.Ordinal);
         var eligible = new HashSet<string>(StringComparer.Ordinal);
+        var grantedBy = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var rule in rules)
         {
@@ -50,18 +57,23 @@ public static class StaffPositionRoleMapper
                 continue;
             }
 
-            if (rule.Match.Count > 0
-                && held.Any(p => rule.Match.Contains(p, StringComparer.OrdinalIgnoreCase)))
+            var exact = rule.Match.Count == 0
+                ? null
+                : Array.Find(held, p => rule.Match.Contains(p, StringComparer.OrdinalIgnoreCase));
+            if (exact is not null)
             {
                 granted.Add(rule.Role);
+                grantedBy.TryAdd(rule.Role, exact);
             }
 
-            if (Matches(rule.MatchPattern, held))
+            var byPattern = FirstMatch(rule.MatchPattern, held);
+            if (byPattern is not null)
             {
                 granted.Add(rule.Role);
+                grantedBy.TryAdd(rule.Role, byPattern);
             }
 
-            if (Matches(rule.EligibleForManualGrant, held))
+            if (FirstMatch(rule.EligibleForManualGrant, held) is not null)
             {
                 eligible.Add(rule.Role);
             }
@@ -70,14 +82,15 @@ public static class StaffPositionRoleMapper
         // Chi ha già il ruolo non ha bisogno che glielo si possa dare a mano.
         eligible.ExceptWith(granted);
 
-        return new RoleDerivation(granted, eligible);
+        return new RoleDerivation(granted, eligible, grantedBy);
     }
 
-    private static bool Matches(string? pattern, string[] positions)
+    /// <returns>La prima carica che soddisfa il criterio, o <c>null</c>.</returns>
+    private static string? FirstMatch(string? pattern, string[] positions)
     {
         if (string.IsNullOrWhiteSpace(pattern))
         {
-            return false;
+            return null;
         }
 
         var regex = new Regex(
@@ -85,6 +98,6 @@ public static class StaffPositionRoleMapper
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
             PatternTimeout);
 
-        return positions.Any(regex.IsMatch);
+        return Array.Find(positions, regex.IsMatch);
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Domain.Entities;
@@ -15,6 +16,7 @@ namespace TourSystem.Infrastructure.Identity;
 internal sealed class LoginProvisioner(
     TourSystemDbContext db,
     DivisionOptions division,
+    IAuditLog audit,
     TimeProvider clock) : ILoginProvisioner
 {
     public async Task<IReadOnlySet<string>> ProvisionAsync(
@@ -25,23 +27,110 @@ internal sealed class LoginProvisioner(
 
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var divisionRow = await db.Divisions
-            .SingleOrDefaultAsync(d => d.Code == division.Code, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException(
-                $"La divisione '{division.Code}' non esiste nel database. " +
-                "Va creata all'avvio: senza di lei nessun ruolo può essere assegnato.");
+        // Due salvataggi servono — le righe di ruolo devono esistere prima che
+        // l'audit possa citarne l'id — ma devono restare un atto solo: un ruolo
+        // senza la sua riga di audit è esattamente ciò che l'audit deve rendere
+        // impossibile. Se una transazione è già aperta (i test, un caso d'uso
+        // più grande) ci si accoda, senza aprirne una annidata.
+        var ownsTransaction = db.Database.CurrentTransaction is null;
+        var transaction = ownsTransaction
+            ? await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+            : null;
 
-        await UpsertUserAsync(identity, divisionRow, now, cancellationToken).ConfigureAwait(false);
-        await SyncStaffPositionsAsync(identity, now, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var divisionRow = await db.Divisions
+                .SingleOrDefaultAsync(d => d.Code == division.Code, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException(
+                    $"La divisione '{division.Code}' non esiste nel database. " +
+                    "Va creata all'avvio: senza di lei nessun ruolo può essere assegnato.");
 
-        var derived = StaffPositionRoleMapper.Derive(identity.StaffPositions, division.RoleMapping);
-        var active = await ReconcileRolesAsync(
-            identity.Vid, divisionRow.Id, derived.Granted, now, cancellationToken).ConfigureAwait(false);
+            await UpsertUserAsync(identity, divisionRow, now, cancellationToken).ConfigureAwait(false);
+            await SyncStaffPositionsAsync(identity, now, cancellationToken).ConfigureAwait(false);
 
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            var derived = StaffPositionRoleMapper.Derive(identity.StaffPositions, division.RoleMapping);
+            var (granted, revoked, active) = await ReconcileRolesAsync(
+                identity.Vid, divisionRow.Id, derived, now, cancellationToken).ConfigureAwait(false);
 
-        return TourSystemRoles.Expand(active);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            RecordRoleChanges(divisionRow.Id, granted, revoked);
+
+            if (granted.Count > 0 || revoked.Count > 0)
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return TourSystemRoles.Expand(active);
+        }
+        catch
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            throw;
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// L'attore è il sistema, non chi sta entrando: nessuno ha <i>deciso</i> questi
+    /// ruoli, li ha prodotti una carica. L'IP invece resta quello del login, ed
+    /// è ciò che lega la riga al momento in cui è successo.
+    /// </summary>
+    private void RecordRoleChanges(
+        int divisionId, List<UserRole> granted, List<UserRole> revoked)
+    {
+        foreach (var role in granted)
+        {
+            audit.Record(
+                entity: "user_role",
+                action: AuditActions.RoleGranted,
+                entityId: role.Id,
+                divisionId: divisionId,
+                after: new
+                {
+                    vid = role.Vid,
+                    role = role.Role,
+                    source = role.Source,
+                    source_ref = role.SourceRef,
+                });
+        }
+
+        foreach (var role in revoked)
+        {
+            audit.Record(
+                entity: "user_role",
+                action: AuditActions.RoleRevoked,
+                entityId: role.Id,
+                divisionId: divisionId,
+                before: new
+                {
+                    vid = role.Vid,
+                    role = role.Role,
+                    source = role.Source,
+                    source_ref = role.SourceRef,
+                },
+                after: new
+                {
+                    revoked_at = role.RevokedAt,
+                    cause = "carica non più presente al login",
+                });
+        }
     }
 
     private async Task UpsertUserAsync(
@@ -96,15 +185,18 @@ internal sealed class LoginProvisioner(
         }
     }
 
-    private async Task<List<string>> ReconcileRolesAsync(
-        int vid, int divisionId, IReadOnlySet<string> derived, DateTime now, CancellationToken ct)
+    private async Task<(List<UserRole> Granted, List<UserRole> Revoked, List<string> Active)> ReconcileRolesAsync(
+        int vid, int divisionId, RoleDerivation derived, DateTime now, CancellationToken ct)
     {
         var active = await db.UserRoles
             .Where(r => r.Vid == vid && r.DivisionId == divisionId && r.RevokedAt == null)
             .ToListAsync(ct).ConfigureAwait(false);
 
-        foreach (var role in active.Where(r => r.Source == UserRoleSources.StaffPosition
-                                               && !derived.Contains(r.Role)))
+        var revoked = active
+            .Where(r => r.Source == UserRoleSources.StaffPosition && !derived.Granted.Contains(r.Role))
+            .ToList();
+
+        foreach (var role in revoked)
         {
             // La carica non c'è più: il ruolo si revoca, non si cancella. La
             // colonna generata active_key diventa NULL e smette di occupare
@@ -112,24 +204,27 @@ internal sealed class LoginProvisioner(
             role.RevokedAt = now;
         }
 
-        foreach (var role in derived.Where(role => !active.Any(
-                     r => r.Source == UserRoleSources.StaffPosition && r.Role == role)))
-        {
-            db.UserRoles.Add(new UserRole
+        var granted = derived.Granted
+            .Where(role => !active.Any(r => r.Source == UserRoleSources.StaffPosition && r.Role == role))
+            .Select(role => new UserRole
             {
                 Vid = vid,
                 DivisionId = divisionId,
                 Role = role,
                 Source = UserRoleSources.StaffPosition,
-                SourceRef = string.Join(' ', derived),
+                SourceRef = derived.GrantedBy.GetValueOrDefault(role),
                 GrantedAt = now,
-            });
-        }
+            })
+            .ToList();
 
-        return active
+        db.UserRoles.AddRange(granted);
+
+        var stillActive = active
             .Where(r => r.RevokedAt is null)
             .Select(r => r.Role)
-            .Union(derived, StringComparer.Ordinal)
+            .Union(derived.Granted, StringComparer.Ordinal)
             .ToList();
+
+        return (granted, revoked, stillActive);
     }
 }

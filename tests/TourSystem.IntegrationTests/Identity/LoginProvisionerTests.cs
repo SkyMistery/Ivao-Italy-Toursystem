@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Domain.Entities;
@@ -147,6 +148,74 @@ public sealed class LoginProvisionerTests
         Assert.Empty(ruoli);
         var utente = await db.Users.SingleAsync(u => u.Vid == Vid, Ct);
         Assert.Null(utente.DivisionId);
+
+        await tx.RollbackAsync(Ct);
+    }
+
+    [Fact]
+    public async Task OgniConcessioneEOgniRevocaLascianoUnaRigaDiAudit()
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+        var provisioner = scope.ServiceProvider.GetRequiredService<ILoginProvisioner>();
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var divisionId = await SeedDivisionAsync(db);
+
+        await provisioner.ProvisionAsync(
+            new LoginIdentity(Vid, "Mario", "Rossi", null, "ZZ", ["ZZ-FOA3"]), Ct);
+
+        var ruolo = await db.UserRoles
+            .SingleAsync(r => r.Vid == Vid && r.Role == TourSystemRoles.TourManager, Ct);
+
+        // La carica che ha prodotto il ruolo, non l'elenco: source_ref e' VARCHAR(32).
+        Assert.Equal("ZZ-FOA3", ruolo.SourceRef);
+
+        var concessione = await db.AuditEntries
+            .SingleAsync(a => a.Action == AuditActions.RoleGranted && a.DivisionId == divisionId, Ct);
+
+        Assert.Equal("user_role", concessione.Entity);
+        Assert.Equal(ruolo.Id, concessione.EntityId);
+        Assert.Null(concessione.ActorVid);        // ad agire e' il sistema, non una persona
+        Assert.Contains("tour_manager", concessione.AfterJson ?? "", StringComparison.Ordinal);
+        Assert.Contains("ZZ-FOA3", concessione.AfterJson ?? "", StringComparison.Ordinal);
+        Assert.Null(concessione.BeforeJson);
+
+        // Secondo login senza piu' la carica.
+        await provisioner.ProvisionAsync(
+            new LoginIdentity(Vid, "Mario", "Rossi", null, "ZZ", ["ZZ-AOA1"]), Ct);
+
+        var revoca = await db.AuditEntries
+            .SingleAsync(a => a.Action == AuditActions.RoleRevoked && a.DivisionId == divisionId, Ct);
+
+        Assert.Equal(ruolo.Id, revoca.EntityId);
+        Assert.Contains("tour_manager", revoca.BeforeJson ?? "", StringComparison.Ordinal);
+        Assert.Contains("carica non", revoca.AfterJson ?? "", StringComparison.Ordinal);
+
+        await tx.RollbackAsync(Ct);
+    }
+
+    [Fact]
+    public async Task UnAccessoSenzaCambiamentiNonSporcaLAudit()
+    {
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+        var provisioner = scope.ServiceProvider.GetRequiredService<ILoginProvisioner>();
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var divisionId = await SeedDivisionAsync(db);
+
+        var identita = new LoginIdentity(Vid, "Mario", "Rossi", null, "ZZ", ["ZZ-FOA3"]);
+        await provisioner.ProvisionAsync(identita, Ct);
+        await provisioner.ProvisionAsync(identita, Ct);
+        await provisioner.ProvisionAsync(identita, Ct);
+
+        // Tre login, un ruolo, una riga sola: l'audit racconta i cambiamenti,
+        // non le volte in cui qualcuno e' entrato.
+        var righe = await db.AuditEntries.CountAsync(a => a.DivisionId == divisionId, Ct);
+        Assert.Equal(1, righe);
 
         await tx.RollbackAsync(Ct);
     }
