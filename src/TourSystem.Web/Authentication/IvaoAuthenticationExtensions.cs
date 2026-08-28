@@ -69,14 +69,19 @@ public static partial class IvaoAuthenticationExtensions
                 // IVAO ne porta sempre uno. Vedi NonceAgnosticProtocolValidator.
                 if (!ivao.RequireNonce)
                 {
-                    options.ProtocolValidator = new NonceAgnosticProtocolValidator
-                    {
-                        RequireNonce = false,
-                    };
+                    options.ProtocolValidator = new NonceAgnosticProtocolValidator();
                 }
 
                 options.SaveTokens = true;
-                options.GetClaimsFromUserInfoEndpoint = true;
+
+                // Spento di proposito. L'id_token porta già tutto ciò che serve —
+                // sub, email, nome, ivao.aero/staff_positions, ivao.aero/division —
+                // quindi la chiamata a /v2/users/me sarebbe un giro di rete in più a
+                // ogni login. E costerebbe caro: la validazione standard della
+                // risposta userinfo pretende un claim 'sub' che combaci con quello
+                // dell'id_token, e /v2/users/me è una risorsa REST, non un userinfo
+                // OIDC. Si riaccende solo se servirà un dato che il token non porta.
+                options.GetClaimsFromUserInfoEndpoint = false;
 
                 // I claim arrivano con i nomi OIDC, non tradotti nei nomi lunghi
                 // di WS-Federation: 'sub' resta 'sub'.

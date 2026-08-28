@@ -16,6 +16,18 @@ namespace TourSystem.Web.Authentication;
 /// </summary>
 internal sealed class NonceAgnosticProtocolValidator : OpenIdConnectProtocolValidator
 {
+    public NonceAgnosticProtocolValidator()
+    {
+        // Gli stessi valori che OpenIdConnectOptions applica al validatore che
+        // costruisce da sé. Vanno ripetuti qui perché sostituire l'oggetto
+        // significa perdere la sua configurazione: lo state, in particolare, lo
+        // valida il handler con il cookie di correlazione, non il validatore —
+        // lasciarlo a 'true' fa fallire ogni login con IDX21329.
+        RequireStateValidation = false;
+        NonceLifetime = TimeSpan.FromMinutes(15);
+        RequireNonce = false;
+    }
+
     protected override void ValidateNonce(OpenIdConnectProtocolValidationContext validationContext)
     {
         // Volutamente vuoto: il legame fra richiesta e risposta lo garantiscono
