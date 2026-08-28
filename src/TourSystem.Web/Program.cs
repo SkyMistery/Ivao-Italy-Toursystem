@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
+using TourSystem.Application.Airports;
 using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
@@ -25,12 +26,16 @@ var division = builder.Configuration.GetSection(DivisionOptions.SectionName)
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActorAccessor, HttpContextActorAccessor>();
 
+var airports = builder.Configuration.GetSection(AirportsOptions.SectionName)
+    .Get<AirportsOptions>() ?? new AirportsOptions();
+
 builder.Services.AddTourSystemPersistence(
     builder.Configuration.GetConnectionString("TourSystem")
         ?? throw new InvalidOperationException(
             "Manca la stringa di connessione 'TourSystem'. In sviluppo sta in " +
             "appsettings.Development.json, in produzione nelle variabili d'ambiente."),
-    division);
+    division,
+    airports);
 
 builder.Services.AddTourSystemLocalization(division);
 builder.Services.AddIvaoAuthentication(builder.Configuration);

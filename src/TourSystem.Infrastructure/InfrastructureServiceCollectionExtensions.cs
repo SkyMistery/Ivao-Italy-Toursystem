@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TourSystem.Application.Airports;
 using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Domain.Entities;
+using TourSystem.Infrastructure.Airports;
 using TourSystem.Infrastructure.Auditing;
 using TourSystem.Infrastructure.Identity;
 using TourSystem.Infrastructure.Persistence;
@@ -16,7 +18,8 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddTourSystemPersistence(
         this IServiceCollection services,
         string connectionString,
-        DivisionOptions division)
+        DivisionOptions division,
+        AirportsOptions? airports = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -35,6 +38,16 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<BootstrapAdminReconciler>();
         services.AddScoped<ILoginProvisioner, LoginProvisioner>();
         services.AddScoped<IUserPreferences, UserPreferences>();
+
+        services.AddSingleton(airports ?? new AirportsOptions());
+        services.AddHttpClient<AirportCacheSynchroniser>(client =>
+        {
+            // Sedici megabyte su una linea di casa possono volerci minuti: il
+            // default di 100 secondi taglierebbe il download a meta'.
+            client.Timeout = TimeSpan.FromMinutes(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("IvaoTourSystem/0.1 (+https://tours.it.ivao.aero)");
+        });
+        services.AddHostedService<AirportCacheHostedService>();
 
         // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce
         // questa registrazione con una che legge l'utente e l'IP dalla richiesta.
