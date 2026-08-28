@@ -190,8 +190,15 @@ public sealed class SeasonPlanInterpreter(IAirportLookup airports)
             var requiredNm = ParseInt(row.RequiredNm, row.Where, "required_nm", issues);
             var requiredSubtours = ParseInt(row.RequiredSubtours, row.Where, "required_subtours", issues);
 
-            // Gli stessi due vincoli che il database impone con un CHECK: dirli
-            // qui serve a spiegarli, non a sostituirli.
+            // Che tipo di tour sia si decide qui, perche' due delle regole qui
+            // sotto valgono solo per i contenitori.
+            var parent = Clean(row.ParentTourSlug);
+            var kind = parent is not null
+                ? TourKinds.Subtour
+                : requiredSubtours is not null ? TourKinds.Container : TourKinds.Standalone;
+
+            // I vincoli che il database impone con ck_tour_nm e ck_tour_cont_nul:
+            // dirli qui serve a spiegarli, non a sostituirli.
             if (completion == "distance" && requiredNm is null or <= 0)
             {
                 issues.Add(PlanIssue.Error(row.Where,
@@ -204,10 +211,23 @@ public sealed class SeasonPlanInterpreter(IAirportLookup airports)
                     $"il tour '{slug}' indica required_nm ma non si completa a miglia."));
             }
 
-            if (completion == "any_n" && requiredLegs is null or <= 0)
+            // ⚠️ Il contenitore e' l'eccezione, e non e' un dettaglio: si completa
+            // a SUBTOUR, quindi la sua «n» e' required_subtours e il database gli
+            // VIETA required_legs (ck_tour_cont_nul), mentre gli impone
+            // completion_mode = 'any_n' (ck_tour_cont_any). Pretendere qui
+            // required_legs rendeva il contenitore impossibile da importare: le
+            // due regole non si potevano soddisfare insieme.
+            if (completion == "any_n" && kind != TourKinds.Container && requiredLegs is null or <= 0)
             {
                 issues.Add(PlanIssue.Error(row.Where,
                     $"il tour '{slug}' si completa con un numero di leg ma non dice quante."));
+            }
+
+            if (kind == TourKinds.Container && requiredLegs is not null)
+            {
+                issues.Add(PlanIssue.Error(row.Where,
+                    $"il contenitore '{slug}' indica required_legs: un contenitore non ha leg "
+                    + "proprie, e quante ne servono si dice con required_subtours."));
             }
 
             if (generation == "pilot_life" && legOrder != "free")
@@ -215,11 +235,6 @@ public sealed class SeasonPlanInterpreter(IAirportLookup airports)
                 issues.Add(PlanIssue.Error(row.Where,
                     $"il tour '{slug}' e' un pool (pilot_life): leg_order dev'essere 'free'."));
             }
-
-            var parent = Clean(row.ParentTourSlug);
-            var kind = parent is not null
-                ? TourKinds.Subtour
-                : requiredSubtours is not null ? TourKinds.Container : TourKinds.Standalone;
 
             var hubs = SplitList(row.Hubs)
                 .Select(h => h.ToUpperInvariant())
