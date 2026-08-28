@@ -6,7 +6,9 @@ using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
 using TourSystem.Domain.Entities;
+using TourSystem.Application.Authoring;
 using TourSystem.Infrastructure.Airports;
+using TourSystem.Infrastructure.Authoring;
 using TourSystem.Infrastructure.Auditing;
 using TourSystem.Infrastructure.Identity;
 using TourSystem.Infrastructure.Ivao;
@@ -56,6 +58,8 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         services.AddScoped<AirportCatalogueSynchroniser>();
+        services.AddScoped<SeasonDiffCalculator>();
+        services.AddScoped<IAirportLookup, AirportCacheLookup>();
 
         services.AddHttpClient<OurAirportsComplement>(client =>
         {
