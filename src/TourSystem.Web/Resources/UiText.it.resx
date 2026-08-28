@@ -369,4 +369,10 @@
   <data name="Nav_Publish" xml:space="preserve">
     <value>pubblica</value>
   </data>
+  <data name="Publish_NeedsSecondPair" xml:space="preserve">
+    <value>La pubblicazione tocca a un altro tour manager: chi scrive un tour non lo approva. Mandalo in revisione e lascia che se ne occupi un collega.</value>
+  </data>
+  <data name="Ui_WriteFailed" xml:space="preserve">
+    <value>Il database ha rifiutato la modifica, e non è stato scritto niente. Quello che hai digitato è ancora qui.</value>
+  </data>
 </root>

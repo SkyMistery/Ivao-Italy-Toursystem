@@ -139,7 +139,14 @@ else
             <button type="button" @onclick="BozzaAsync">@T["Publish_BackToDraft"]</button>
         }
 
-        @if (_report.Status is TourStatuses.Draft or TourStatuses.Review or TourStatuses.Scheduled)
+        @* Chi puo' pubblicare lo decide TourPublisher, non questa pagina: qui si
+           nasconde soltanto un pulsante che sarebbe rifiutato comunque, e il caso
+           «l'hai scritto tu» resta al server, che e' l'unico a saperlo. *@
+        @if (_report.Status == TourStatuses.Draft && !Division.AllowSelfApproval)
+        {
+            <p class="hint">@T["Publish_NeedsSecondPair"]</p>
+        }
+        else if (_report.Status is TourStatuses.Draft or TourStatuses.Review or TourStatuses.Scheduled)
         {
             <div class="field">
                 <label for="quando">@T["Publish_ScheduleFor"]</label>
@@ -261,6 +268,13 @@ else
             {
                 _problems = esito.Problems;
             }
+        }
+        catch (Exception ex) when (ex is DbUpdateException or DbUpdateConcurrencyException)
+        {
+            // Un CHECK dello schema o un'altra modifica arrivata prima: senza
+            // questo catch l'eccezione porta giu' il circuito, e chi stava
+            // scrivendo il regolamento di un tour perde quello che ha digitato.
+            _problems = [T["Ui_WriteFailed"], ex.Message];
         }
         finally
         {

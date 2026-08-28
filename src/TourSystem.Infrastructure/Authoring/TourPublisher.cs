@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TourSystem.Application.Auditing;
 using TourSystem.Application.Authoring;
+using TourSystem.Application.Authorization;
 using TourSystem.Domain.Entities.Authoring;
 using TourSystem.Infrastructure.Persistence;
 
@@ -18,13 +19,22 @@ public sealed record PublishOutcome(bool Done, string Status, IReadOnlyList<stri
 /// Il passaggio che conta è l'ultimo, perché è quello che non si disfa: da lì le
 /// leg diventano immutabili e si cambiano solo con un amendment motivato (§5.2).
 /// Per questo la pubblicazione non fa nulla se i controlli bloccanti di
-/// <see cref="TourPublicationChecker"/> non passano — e per questo il secondo
-/// staff che approva è una persona diversa da chi ha scritto il tour.
+/// <see cref="TourPublicationChecker"/> non passano.
+/// </para>
+/// <para>
+/// <b>Chi pubblica approva.</b> Non c'è un passo di approvazione separato: la
+/// pubblicazione <i>è</i> l'approvazione, e chi la compie finisce in
+/// <c>reviewed_by</c>. Se la divisione non consente l'autoapprovazione
+/// (<see cref="DivisionOptions.AllowSelfApproval"/>, il predefinito) allora
+/// valgono due condizioni insieme — il tour è passato per <c>review</c>, e chi
+/// pubblica non è chi l'ha scritto. Se la consente, cadono entrambe: una
+/// divisione con un solo tour manager pubblica dalla bozza. Vedi ADR-033.
 /// </para>
 /// </summary>
 public sealed class TourPublisher(
     TourSystemDbContext db,
     TourPublicationChecker checker,
+    DivisionOptions division,
     IAuditLog audit,
     ICurrentActorAccessor actor,
     TimeProvider clock)
@@ -80,6 +90,31 @@ public sealed class TourPublisher(
                 $"Un tour '{tour.Status}' non si pubblica di nuovo.");
         }
 
+        if (!division.AllowSelfApproval)
+        {
+            if (tour.Status == TourStatuses.Draft)
+            {
+                return PublishOutcome.Refused(
+                    "Un tour in bozza si manda prima in revisione: la divisione chiede che a "
+                    + "pubblicare sia qualcuno che non l'ha scritto, e la revisione è il momento "
+                    + "in cui quel qualcuno lo guarda.");
+            }
+
+            // Se non sappiamo chi l'ha scritto non possiamo pretendere che sia un
+            // altro a pubblicarlo: bloccare qui renderebbe impubblicabile ogni tour
+            // nato prima che 'created_by' venisse popolato, e la regola diventerebbe
+            // un ostacolo invece di una garanzia.
+            if (tour.CreatedBy is { } autore
+                && actor.Current.Vid is { } chiPubblica
+                && autore == chiPubblica)
+            {
+                return PublishOutcome.Refused(
+                    "Chi scrive un tour non lo approva: serve un secondo tour manager. Se la "
+                    + "divisione ne ha uno solo, l'autoapprovazione si accende in configurazione "
+                    + "(Division:AllowSelfApproval) — ed è una scelta che resta scritta.");
+            }
+        }
+
         var report = await checker.CheckAsync(tourId, cancellationToken).ConfigureAwait(false);
 
         if (report is null || !report.CanPublish)
@@ -104,6 +139,12 @@ public sealed class TourPublisher(
             tour.PublishedBy = actor.Current.Vid;
         }
 
+        // Pubblicare è approvare, e l'approvazione va scritta: 'reviewed_by' e
+        // 'reviewed_at' erano due colonne che lo schema aveva e nessuno riempiva.
+        // L'ultimo che approva vince — la storia completa sta nell'audit.
+        tour.ReviewedBy = actor.Current.Vid;
+        tour.ReviewedAt = now;
+
         tour.RowVersion++;
 
         // Nell'audit finisce anche l'elenco dei parametri scostati: è la traccia
@@ -115,6 +156,8 @@ public sealed class TourPublisher(
             {
                 status = tour.Status,
                 publish_at = tour.PublishAt,
+                reviewed_by = tour.ReviewedBy,
+                self_approved = tour.CreatedBy is { } a && tour.ReviewedBy is { } r && a == r,
                 deviations = report.Deviations.Select(d => d.ToString()).ToArray(),
             });
 
@@ -148,11 +191,17 @@ public sealed class TourPublisher(
         var precedente = tour.Status;
         tour.Status = TourStatuses.Draft;
         tour.PublishAt = null;
+
+        // L'approvazione decade con il ritorno in bozza: tenerla renderebbe
+        // 'reviewed_by' la firma di qualcuno sotto un testo che è cambiato dopo.
+        tour.ReviewedBy = null;
+        tour.ReviewedAt = null;
+
         tour.RowVersion++;
 
         audit.Record("tour", AuditActions.Updated, tour.Id, tour.DivisionId,
             before: new { status = precedente },
-            after: new { status = TourStatuses.Draft });
+            after: new { status = TourStatuses.Draft, reviewed_by = (int?)null });
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new PublishOutcome(true, tour.Status, []);

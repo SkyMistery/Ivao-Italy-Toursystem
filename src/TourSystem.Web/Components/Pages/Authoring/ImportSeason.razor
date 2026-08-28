@@ -3,6 +3,7 @@
 @attribute [Authorize(Roles = TourSystemRoles.TourManager)]
 
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.EntityFrameworkCore
 @using Microsoft.Extensions.Localization
 @using TourSystem.Application.Authoring
 @using TourSystem.Application.Authorization
@@ -257,6 +258,18 @@
                 _diff = null;
                 _plan = null;
             }
+        }
+        catch (Exception ex) when (ex is DbUpdateException or DbUpdateConcurrencyException)
+        {
+            // L'importazione e' in transazione, quindi non e' stato scritto
+            // niente. Senza questo catch pero' l'eccezione porta giu' il
+            // circuito, e chi ha caricato trecento righe perde l'anteprima e il
+            // motivo che aveva appena scritto — che e' il danno vero.
+            _issues =
+            [
+                PlanIssue.Error(new WorkbookLocation(_fileName ?? "file", 0), T["Ui_WriteFailed"]),
+                PlanIssue.Error(new WorkbookLocation(_fileName ?? "file", 0), ex.Message),
+            ];
         }
         finally
         {
