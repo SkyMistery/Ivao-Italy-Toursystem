@@ -15,6 +15,7 @@ public sealed class TourSystemDbContext(DbContextOptions<TourSystemDbContext> op
     public DbSet<Division> Divisions => Set<Division>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<StaffPosition> StaffPositions => Set<StaffPosition>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

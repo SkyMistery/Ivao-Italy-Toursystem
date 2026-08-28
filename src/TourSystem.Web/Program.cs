@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using TourSystem.Application.Authorization;
+using TourSystem.Infrastructure;
 using TourSystem.Web.Authentication;
 using TourSystem.Web.Components;
 
@@ -8,9 +10,21 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+var division = builder.Configuration.GetSection(DivisionOptions.SectionName)
+    .Get<DivisionOptions>() ?? new DivisionOptions();
+
+builder.Services.AddTourSystemPersistence(
+    builder.Configuration.GetConnectionString("TourSystem")
+        ?? throw new InvalidOperationException(
+            "Manca la stringa di connessione 'TourSystem'. In sviluppo sta in " +
+            "appsettings.Development.json, in produzione nelle variabili d'ambiente."),
+    division);
+
 builder.Services.AddIvaoAuthentication(builder.Configuration);
 
 var app = builder.Build();
+
+await app.Services.EnsureDivisionAsync();
 
 if (!app.Environment.IsDevelopment())
 {

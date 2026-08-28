@@ -1,0 +1,67 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TourSystem.Application.Authorization;
+using TourSystem.Application.Identity;
+using TourSystem.Domain.Entities;
+using TourSystem.Infrastructure.Identity;
+using TourSystem.Infrastructure.Persistence;
+
+namespace TourSystem.Infrastructure;
+
+public static class InfrastructureServiceCollectionExtensions
+{
+    public static IServiceCollection AddTourSystemPersistence(
+        this IServiceCollection services,
+        string connectionString,
+        DivisionOptions division)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        ArgumentNullException.ThrowIfNull(division);
+
+        services.AddSingleton(division);
+        services.AddSingleton(TimeProvider.System);
+
+        // La versione è dichiarata, non rilevata: AutoDetect aprirebbe una
+        // connessione all'avvio, e un database irraggiungibile diventerebbe
+        // un'applicazione che non parte invece di una pagina che dice cosa manca.
+        services.AddDbContext<TourSystemDbContext>(options =>
+            options.UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))));
+
+        services.AddScoped<ILoginProvisioner, LoginProvisioner>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Crea la riga di divisione se manca. È l'unico dato che il sistema si
+    /// scrive da sé: senza, nessun ruolo è assegnabile e nessun tour ha un
+    /// posto dove stare.
+    /// </summary>
+    public static async Task EnsureDivisionAsync(
+        this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+        var division = scope.ServiceProvider.GetRequiredService<DivisionOptions>();
+        var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        if (await db.Divisions.AnyAsync(d => d.Code == division.Code, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        db.Divisions.Add(new Division
+        {
+            Code = division.Code,
+            Name = division.Name,
+            Timezone = division.Timezone,
+            SettingsJson = "{}",
+            CreatedAt = clock.GetUtcNow().UtcDateTime,
+        });
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+}

@@ -1,8 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using TourSystem.Application.Authorization;
+using TourSystem.Application.Identity;
 
 namespace TourSystem.Web.Authentication;
 
@@ -95,27 +97,56 @@ public static partial class IvaoAuthenticationExtensions
                     options.Scope.Add(scope);
                 }
 
-                options.Events.OnTokenValidated = context =>
+                options.Events.OnTokenValidated = async context =>
                 {
-                    // Serve a sapere che cosa IVAO ci dà davvero: i nomi dei claim
-                    // (mai i valori, che sono dati personali) e se un nonce torni
-                    // indietro pur non avendolo mandato noi — è ciò che conferma
-                    // ADR-046. Da togliere quando la derivazione dei ruoli è viva.
+                    var principal = context.Principal
+                        ?? throw new InvalidOperationException("Token validato senza principal.");
+
+                    if (!int.TryParse(
+                            principal.FindFirstValue(IvaoClaimTypes.Subject),
+                            NumberStyles.None,
+                            CultureInfo.InvariantCulture,
+                            out var vid))
+                    {
+                        // Senza VID non c'è identità: meglio un login fallito con un
+                        // motivo che un utente senza chiave in mezzo al sistema.
+                        context.Fail("L'id_token IVAO non contiene un VID numerico nel claim 'sub'.");
+                        return;
+                    }
+
+                    var identity = new LoginIdentity(
+                        vid,
+                        principal.FindFirstValue(IvaoClaimTypes.GivenName),
+                        principal.FindFirstValue(IvaoClaimTypes.FamilyName),
+                        principal.FindFirstValue(IvaoClaimTypes.Email),
+                        principal.FindFirstValue(IvaoClaimTypes.Division),
+                        StaffPositionRoleMapper.ParsePositions(
+                            principal.FindFirstValue(IvaoClaimTypes.StaffPositions)));
+
+                    var provisioner = context.HttpContext.RequestServices
+                        .GetRequiredService<ILoginProvisioner>();
+
+                    var roles = await provisioner
+                        .ProvisionAsync(identity, context.HttpContext.RequestAborted)
+                        .ConfigureAwait(false);
+
+                    if (principal.Identity is ClaimsIdentity claimsIdentity)
+                    {
+                        claimsIdentity.AddClaims(
+                            roles.Select(r => new Claim(ClaimTypes.Role, r)));
+                    }
+
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILoggerFactory>()
                         .CreateLogger("Ivao.Login");
 
+                    // Il VID e i ruoli sì, il resto no: nome ed email sono dati
+                    // personali e nel log non ci vanno (§11).
                     if (logger.IsEnabled(LogLevel.Information))
                     {
-                        var claimTypes = string.Join(", ",
-                            context.Principal?.Claims.Select(c => c.Type).Distinct() ?? []);
-                        var nonceInToken = (context.SecurityToken as JwtSecurityToken)?
-                            .Payload.ContainsKey("nonce") ?? false;
-
-                        LogLoginSucceeded(logger, claimTypes, nonceInToken);
+                        var elenco = string.Join(", ", roles);
+                        LogLoginSucceeded(logger, vid, identity.StaffPositions.Count, elenco);
                     }
-
-                    return Task.CompletedTask;
                 };
             });
 
@@ -127,6 +158,6 @@ public static partial class IvaoAuthenticationExtensions
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Login IVAO riuscito. Claim ricevuti: {ClaimTypes}. Nonce nell'id_token: {NonceInToken}")]
-    private static partial void LogLoginSucceeded(ILogger logger, string claimTypes, bool nonceInToken);
+        Message = "Login IVAO: VID {Vid}, {PositionCount} cariche, ruoli attivi: {Roles}")]
+    private static partial void LogLoginSucceeded(ILogger logger, int vid, int positionCount, string roles);
 }

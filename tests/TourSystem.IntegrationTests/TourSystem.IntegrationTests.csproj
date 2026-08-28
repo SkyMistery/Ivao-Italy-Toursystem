@@ -13,7 +13,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TourSystem.Infrastructure\TourSystem.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\TourSystem.Web\TourSystem.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
