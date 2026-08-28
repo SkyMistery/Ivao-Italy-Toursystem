@@ -82,10 +82,13 @@ public sealed partial class AirportCatalogueSynchroniser(
         var now = clock.GetUtcNow().UtcDateTime;
         var threshold = now.AddDays(-options.RunwayRefreshAfterDays);
 
-        // Chi ha piste recenti non si richiede: la fonte ha righe ferme al 2020,
-        // ma è comunque maleducato chiedere due volte lo stesso dato in un'ora.
+        // Chi ha piste recenti DI IVAO non si richiede. Quelle di OurAirports
+        // sono un ripiego: un aeroporto coperto solo da quelle va comunque
+        // chiesto, ed è così che il ripiego viene sostituito appena serve.
         var fresh = await db.Runways
-            .Where(r => wanted.Contains(r.Icao) && r.SyncedAt > threshold)
+            .Where(r => wanted.Contains(r.Icao)
+                        && r.Source == AirportSources.Ivao
+                        && r.SyncedAt > threshold)
             .Select(r => r.Icao)
             .Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -132,7 +135,7 @@ public sealed partial class AirportCatalogueSynchroniser(
             + "lat=VALUES(lat),lon=VALUES(lon),elevation_ft=VALUES(elevation_ft),"
             + "magnetic_var=VALUES(magnetic_var),transition_altitude=VALUES(transition_altitude),"
             + "center_id=VALUES(center_id),is_military=VALUES(is_military),"
-            + "is_active=VALUES(is_active),synced_at=VALUES(synced_at)";
+            + "is_active=VALUES(is_active),source=VALUES(source),synced_at=VALUES(synced_at)";
 
         return await WriteAsync(airports, BuildAirportBatch, update, cancellationToken).ConfigureAwait(false);
 
@@ -142,7 +145,7 @@ public sealed partial class AirportCatalogueSynchroniser(
             for (var i = 0; i < batch.Length; i++)
             {
                 var a = batch[i];
-                values.Add($"(@i{i},@a{i},@n{i},@c{i},@lat{i},@lon{i},@e{i},@m{i},@t{i},@f{i},@mil{i},@act{i},@s{i})");
+                values.Add($"(@i{i},@a{i},@n{i},@c{i},@lat{i},@lon{i},@e{i},@m{i},@t{i},@f{i},@mil{i},@act{i},@src{i},@s{i})");
                 Add(command, $"@i{i}", a.Icao);
                 Add(command, $"@a{i}", a.Iata);
                 Add(command, $"@n{i}", a.Name);
@@ -155,11 +158,12 @@ public sealed partial class AirportCatalogueSynchroniser(
                 Add(command, $"@f{i}", a.CenterId);
                 Add(command, $"@mil{i}", a.IsMilitary);
                 Add(command, $"@act{i}", a.IsActive);
+                Add(command, $"@src{i}", AirportSources.Ivao);
                 Add(command, $"@s{i}", a.SyncedAt);
             }
 
             return "INSERT INTO airport_cache (icao,iata,name,country,lat,lon,elevation_ft,"
-                   + "magnetic_var,transition_altitude,center_id,is_military,is_active,synced_at) VALUES "
+                   + "magnetic_var,transition_altitude,center_id,is_military,is_active,source,synced_at) VALUES "
                    + string.Join(',', values);
         }
     }
@@ -170,7 +174,8 @@ public sealed partial class AirportCatalogueSynchroniser(
         const string update =
             " ON DUPLICATE KEY UPDATE lat_thr=VALUES(lat_thr),lon_thr=VALUES(lon_thr),"
             + "bearing_mag_deg=VALUES(bearing_mag_deg),length_ft=VALUES(length_ft),"
-            + "width_ft=VALUES(width_ft),elevation_ft=VALUES(elevation_ft),synced_at=VALUES(synced_at)";
+            + "width_ft=VALUES(width_ft),elevation_ft=VALUES(elevation_ft),"
+            + "source=VALUES(source),synced_at=VALUES(synced_at)";
 
         return await WriteAsync(runways, BuildRunwayBatch, update, cancellationToken).ConfigureAwait(false);
 
@@ -180,7 +185,7 @@ public sealed partial class AirportCatalogueSynchroniser(
             for (var i = 0; i < batch.Length; i++)
             {
                 var r = batch[i];
-                values.Add($"(@i{i},@d{i},@lat{i},@lon{i},@b{i},@l{i},@w{i},@e{i},@s{i})");
+                values.Add($"(@i{i},@d{i},@lat{i},@lon{i},@b{i},@l{i},@w{i},@e{i},@src{i},@s{i})");
                 Add(command, $"@i{i}", r.Icao);
                 Add(command, $"@d{i}", r.Ident);
                 Add(command, $"@lat{i}", r.LatThreshold);
@@ -189,11 +194,12 @@ public sealed partial class AirportCatalogueSynchroniser(
                 Add(command, $"@l{i}", r.LengthFt);
                 Add(command, $"@w{i}", r.WidthFt);
                 Add(command, $"@e{i}", r.ElevationFt);
+                Add(command, $"@src{i}", AirportSources.Ivao);
                 Add(command, $"@s{i}", r.SyncedAt);
             }
 
             return "INSERT INTO runway_cache (icao,ident,lat_thr,lon_thr,bearing_mag_deg,"
-                   + "length_ft,width_ft,elevation_ft,synced_at) VALUES " + string.Join(',', values);
+                   + "length_ft,width_ft,elevation_ft,source,synced_at) VALUES " + string.Join(',', values);
         }
     }
 

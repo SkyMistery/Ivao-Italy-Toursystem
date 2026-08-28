@@ -26,5 +26,12 @@ public sealed class Runway
     public int? WidthFt { get; set; }
     public int? ElevationFt { get; set; }
 
+    /// <summary>
+    /// Quale fonte ha prodotto questa riga. Da OurAirports la prua arriva
+    /// <b>vera</b> e viene convertita in magnetica con la variazione
+    /// dell'aeroporto, così la colonna conserva un significato solo.
+    /// </summary>
+    public string Source { get; set; } = AirportSources.Ivao;
+
     public DateTime SyncedAt { get; set; }
 }

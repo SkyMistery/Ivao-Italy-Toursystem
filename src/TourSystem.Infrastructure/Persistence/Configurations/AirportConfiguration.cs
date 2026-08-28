@@ -23,6 +23,7 @@ internal sealed class AirportConfiguration : IEntityTypeConfiguration<Airport>
         builder.Property(x => x.CenterId).HasColumnName("center_id").HasColumnType("char(4)");
         builder.Property(x => x.IsMilitary).HasColumnName("is_military");
         builder.Property(x => x.IsActive).HasColumnName("is_active");
+        builder.Property(x => x.Source).HasColumnName("source").HasMaxLength(12);
         builder.Property(x => x.SyncedAt).HasColumnName("synced_at").HasColumnType("datetime(3)");
     }
 }
@@ -42,6 +43,7 @@ internal sealed class RunwayConfiguration : IEntityTypeConfiguration<Runway>
         builder.Property(x => x.LengthFt).HasColumnName("length_ft");
         builder.Property(x => x.WidthFt).HasColumnName("width_ft");
         builder.Property(x => x.ElevationFt).HasColumnName("elevation_ft");
+        builder.Property(x => x.Source).HasColumnName("source").HasMaxLength(12);
         builder.Property(x => x.SyncedAt).HasColumnName("synced_at").HasColumnType("datetime(3)");
     }
 }

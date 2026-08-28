@@ -56,6 +56,14 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         services.AddScoped<AirportCatalogueSynchroniser>();
+
+        services.AddHttpClient<OurAirportsComplement>(client =>
+        {
+            // Diciassette megabyte di CSV: il default di 100 secondi li
+            // taglierebbe a meta' su una linea lenta.
+            client.Timeout = TimeSpan.FromMinutes(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("IvaoTourSystem/0.1 (+https://tours.it.ivao.aero)");
+        });
         services.AddHostedService<AirportCacheHostedService>();
 
         // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce

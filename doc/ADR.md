@@ -63,7 +63,7 @@
 | 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
 | 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
 | 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
-| 049 | Gli aeroporti vengono dall'API IVAO, non da OurAirports | accettata 28/08/2026, rovescia §8 |
+| 049 | IVAO è la fonte degli aeroporti, OurAirports il paracadute | accettata 28/08/2026, rovescia §8; rettificata in giornata |
 
 ---
 
@@ -1394,7 +1394,7 @@ dare fastidio. Chi è in lista e non ha mai fatto accesso ottiene una riga
 completa. Chi forka il progetto e non ha ancora cariche configurate parte da
 qui, ed è anche il modo più breve per spiegargli come si entra la prima volta.
 
-## ADR-049 — Gli aeroporti vengono dall'API IVAO, non da OurAirports
+## ADR-049 — IVAO è la fonte degli aeroporti, OurAirports il paracadute
 
 **Contesto.** L'architettura dava OurAirports come fonte della cache aeroporti e
 dei dati pista (§8, §12). La verifica E8, fatta sul primo import vero, ha
@@ -1403,11 +1403,24 @@ aeroporti. Poi è arrivata la domanda che non mi ero fatto — *l'API di IVAO no
 li ha?* — e la risposta è sì: `/v2/airports/all` e
 `/v2/airports/{icao}/runways`.
 
-**Decisione.** **L'API IVAO è l'unica fonte** di `airport_cache` e
+**Decisione.** **L'API IVAO è la fonte primaria** di `airport_cache` e
 `runway_cache`. Gli aeroporti arrivano **in una richiesta sola**; le piste, che
 IVAO espone per aeroporto, si prendono **su richiesta** per gli aeroporti che i
-tour citano davvero. OurAirports esce dal perimetro — resta in gioco solo come
-possibile `INavdataProvider` per waypoint e aerovie (§8.2), che è un'altra cosa.
+tour citano davvero.
+
+**OurAirports resta come complemento**, con una regola di precedenza che vale
+sempre e che sta in un posto solo:
+
+| | Chi vince |
+|---|---|
+| Coordinate, nome, variazione magnetica, FIR, quota di transizione | **IVAO**, sempre |
+| Campi che IVAO non ha (IATA nullo o scartato, elevazione, nome vuoto) | OurAirports li riempie |
+| Aeroporti che IVAO non conosce | OurAirports li aggiunge, marcati `source='ourairports'` |
+| Piste | IVAO su richiesta; OurAirports come base finché nessuno le chiede |
+
+Ogni riga porta scritto da dove viene, in `source`. Un aeroporto marcato
+`ourairports` è un aeroporto che **la rete non ha in catalogo**: non è un
+errore, ma l'authoring deve dirlo a chi lo mette in un tour.
 
 **Perché.** È il catalogo **contro cui la rete valida i voli**: se un ICAO esiste
 per IVAO, deve esistere per noi. Ed è più ricco su ciò che serve ai check:
@@ -1421,6 +1434,10 @@ per IVAO, deve esistere per noi. Ed è più ricco su ciò che serve ai check:
 | Codici IATA | 8.118 | 7.368 |
 | Piste | 37% degli aeroporti | su richiesta, copre 3 dei 4 buchi italiani |
 
+E le due insieme battono ciascuna delle due da sola — misurato sul database
+vero: **24.039 aeroporti**, **8.549 con IATA**, **21.550 con elevazione**,
+**61 italiani con IATA** contro i 51 di ciascuna fonte separata.
+
 La variazione magnetica in particolare è ciò che permette di confrontare la prua
 dipinta sulla pista con una rotta vera **senza interrogare il modello
 magnetico**, che §8 dava per necessario.
@@ -1428,10 +1445,11 @@ magnetico**, che §8 dava per necessario.
 **Il prezzo, detto chiaro.** Chi forka il progetto deve **registrare
 un'applicazione IVAO prima di avere un catalogo aeroporti**: è una dipendenza in
 più rispetto a un CSV pubblico, e va scritta nella documentazione di deployment.
-Si perdono 1.398 aeroporti che ha solo OurAirports e ~750 codici IATA. E i dati
-IVAO **non sono puliti**: quote di transizione a 130.000 piedi, codici IATA di
-quattro caratteri, FIR sbagliati, piste ferme al 2020. Si filtra all'ingresso, in
-un posto solo.
+E i dati IVAO **non sono puliti**: quote di transizione a 130.000 piedi, codici
+IATA di quattro caratteri (`FAMA`, `KJPX`, `SSJD`, `XMAS`), FIR sbagliati, piste
+ferme al 2020. Si filtra all'ingresso, in un posto solo — ed è esattamente ciò
+che rende utile il paracadute: un campo scartato perché sporco diventa un buco,
+e un buco OurAirports lo riempie.
 
 **La sorpresa che vale per tutte le API IVAO.** La stessa richiesta, ripetuta,
 **non torna uguale**: in un'estrazione i campi mancanti sono `null`, in quella
@@ -1440,13 +1458,25 @@ numero opzionale passa quindi da convertitori tolleranti, e un test lo pretende:
 un deserializzatore rigido faceva fallire l'allineamento dell'intero catalogo per
 un campo che non ci serviva.
 
-**Cosa la rimetterebbe in discussione.** Che IVAO chiuda l'accesso macchina, o
-che servano davvero i 1.398 aeroporti che ha solo OurAirports.
+**Cosa la rimetterebbe in discussione.** Che IVAO chiuda l'accesso macchina — a
+quel punto il complemento diventerebbe la fonte, con i limiti misurati in E8 — o
+che OurAirports smetta di essere aggiornato.
+
+> **Rettifica del 28/08/2026, in giornata.** La prima stesura diceva «IVAO
+> **unica** fonte», e OurAirports usciva del tutto. Le prime misure sul campo
+> hanno mostrato quanto i dati IVAO siano sporchi, e la scelta è stata corretta
+> lo stesso giorno: due fonti, ma **non alla pari** — una comanda, l'altra
+> tappa i buchi. Il costo è una colonna `source` e un secondo passaggio all'avvio;
+> il guadagno è un catalogo migliore di entrambe le fonti separate.
 
 **Conseguenze.** La colonna delle piste si chiama ora `bearing_mag_deg` e non
 più `heading_deg`: IVAO dà la prua **magnetica**, e confonderla con una vera è il
-modo più facile di sbagliare il check 10. Lo schema guadagna cinque colonne su
-`airport_cache`, e c'è il primo script di evoluzione in `db/evoluzioni/`.
+modo più facile di sbagliare il check 10. Le piste di OurAirports arrivano con la
+prua **vera** e vengono convertite usando la variazione magnetica dell'aeroporto,
+che è un dato di IVAO: le due fonti si aiutano a vicenda. Dove la variazione
+manca, la prua resta nulla — meglio nessun numero che un numero che significa
+un'altra cosa. Lo schema guadagna sei colonne su `airport_cache` e due su
+`runway_cache`, con due script in `db/evoluzioni/`.
 
 ---
 

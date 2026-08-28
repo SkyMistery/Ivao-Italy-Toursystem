@@ -11,7 +11,7 @@
 | **E4** | **Costo attuale della validazione** | ✅ **misurata** | **~5 minuti a leg per validatore**: il progetto ha margine, vedi l'aritmetica sotto |
 | **E6** | **Sim rate 2x/4x** | ✅ **testata su tracce sintetiche** | Il rapporto separa nettamente: 1x ≤ 1,012 · 2x ≥ 1,946. Zero falsi positivi su 1.536 campioni |
 | **E3** | **Python sull'hosting** | ❌ **no** | Non gira: il livello A va riscritto in C#. La duplicazione è reale — vedi §E3 per come contenerla |
-| **E8** | **Copertura dei dati pista** | ✅ **misurata, e ha cambiato la fonte** | OurAirports: soglie per il **37%**. Si e' passati all'**API IVAO** (ADR-049): 22.641 aeroporti, variazione magnetica su tutti, piste su richiesta |
+| **E8** | **Copertura dei dati pista** | ✅ **misurata, e ha cambiato la fonte** | OurAirports: soglie per il **37%**. Si e' passati all'**API IVAO** con OurAirports come paracadute (ADR-049): **24.039** aeroporti, **8.549** con IATA — piu' di entrambe le fonti da sole |
 
 ---
 

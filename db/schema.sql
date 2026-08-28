@@ -448,9 +448,14 @@ CREATE TABLE airport_cache (       -- fonte: API IVAO /v2/airports/all (ADR-049)
   center_id       CHAR(4),                    -- il FIR di competenza, dove IVAO lo conosce
   is_military     TINYINT(1) NOT NULL DEFAULT 0,
   is_active       TINYINT(1) NOT NULL DEFAULT 1,
+  -- 'ivao' oppure 'ourairports'. Un aeroporto marcato 'ourairports' e' un
+  -- aeroporto che IVAO NON conosce: puo' comparire in un tour solo con
+  -- cognizione di causa, e l'authoring lo segnala.
+  source          VARCHAR(12) NOT NULL DEFAULT 'ivao',
   synced_at       DATETIME(3) NOT NULL,
   KEY ix_ap_country (country),
-  KEY ix_ap_center (center_id)
+  KEY ix_ap_center (center_id),
+  CONSTRAINT ck_ap_source CHECK (source IN ('ivao','ourairports'))
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE runway_cache (             -- serve a landing_runway (livello A)
@@ -465,8 +470,12 @@ CREATE TABLE runway_cache (             -- serve a landing_runway (livello A)
   length_ft       INT,
   width_ft        INT,
   elevation_ft    INT,
+  -- Da OurAirports la prua arriva VERA e viene convertita in magnetica con la
+  -- variazione dell'aeroporto: la colonna conserva un significato solo.
+  source          VARCHAR(12) NOT NULL DEFAULT 'ivao',
   synced_at       DATETIME(3) NOT NULL,
   PRIMARY KEY (icao, ident),
+  CONSTRAINT ck_rwy_source CHECK (source IN ('ivao','ourairports')),
   CONSTRAINT fk_rwy_ap FOREIGN KEY (icao) REFERENCES airport_cache(icao)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 

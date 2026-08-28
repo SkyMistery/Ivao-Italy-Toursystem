@@ -4,6 +4,7 @@ using TourSystem.Application.Airports;
 using TourSystem.Application.Authorization;
 using TourSystem.Infrastructure;
 using TourSystem.Infrastructure.Airports;
+using TourSystem.Domain.Entities;
 using TourSystem.Infrastructure.Ivao;
 using TourSystem.Infrastructure.Persistence;
 
@@ -96,5 +97,34 @@ public sealed class IvaoLiveCatalogueTests
 
         // Richiamata subito, non richiede nulla: sono ancora fresche.
         Assert.Equal(0, await sync.EnsureRunwaysAsync(["LIRF", "LIML"], Ct));
+    }
+
+    [Fact]
+    public async Task IlParacaduteAggiungeCioCheIvaoNonHa()
+    {
+        if (!Configurato)
+        {
+            return;
+        }
+
+        await using var services = BuildServices();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+        var sync = scope.ServiceProvider.GetRequiredService<AirportCatalogueSynchroniser>();
+        var complemento = scope.ServiceProvider.GetRequiredService<OurAirportsComplement>();
+
+        await sync.SynchroniseAirportsAsync(Ct);
+        var esito = await complemento.ComplementAsync(Ct);
+
+        // OurAirports conosce aeroporti che IVAO non ha: e' il motivo del paracadute.
+        Assert.True(esito.AirportsAdded > 500,
+            $"attesi oltre 500 aeroporti sconosciuti a IVAO, ne sono arrivati {esito.AirportsAdded}");
+        Assert.True(esito.RunwaysAdded > 10_000,
+            $"attese oltre 10.000 testate di ripiego, ne sono arrivate {esito.RunwaysAdded}");
+
+        // E le righe di IVAO non devono essere state toccate.
+        var lirf = await db.Airports.SingleAsync(a => a.Icao == "LIRF", Ct);
+        Assert.Equal(AirportSources.Ivao, lirf.Source);
+        Assert.Equal("FCO", lirf.Iata);
     }
 }

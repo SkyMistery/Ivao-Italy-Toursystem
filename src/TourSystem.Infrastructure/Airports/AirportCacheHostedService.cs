@@ -40,6 +40,17 @@ internal sealed partial class AirportCacheHostedService(
             }
 
             await sync.SynchroniseAirportsAsync(stoppingToken).ConfigureAwait(false);
+
+            // Poi il paracadute: riempie i buchi di IVAO e aggiunge cio' che
+            // IVAO non conosce. Dopo, sempre — cosi' non sovrascrive mai un
+            // dato autorevole con uno di ripiego.
+            if (options.UseOurAirportsComplement)
+            {
+                await scope.ServiceProvider
+                    .GetRequiredService<OurAirportsComplement>()
+                    .ComplementAsync(stoppingToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {

@@ -37,6 +37,14 @@ public sealed class Airport
     /// <summary>Se IVAO lo considera operativo.</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Quale fonte ha prodotto questa riga: <see cref="AirportSources"/>. Un
+    /// aeroporto marcato <c>ourairports</c> è un aeroporto che <b>IVAO non
+    /// conosce</b> — non è un errore, ma l'authoring deve dirlo a chi lo mette
+    /// in un tour.
+    /// </summary>
+    public string Source { get; set; } = AirportSources.Ivao;
+
     /// <summary>UTC. Quando questa riga è stata allineata alla fonte.</summary>
     public DateTime SyncedAt { get; set; }
 }

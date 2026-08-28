@@ -27,6 +27,21 @@ public sealed class AirportsOptions
     /// i test e per gli ambienti senza rete.
     /// </summary>
     public bool SyncOnStartup { get; set; } = true;
+
+    /// <summary>
+    /// Se passare OurAirports come complemento dopo IVAO: riempie i buchi e
+    /// aggiunge gli aeroporti che IVAO non conosce (ADR-049). Si spegne per
+    /// avere una fonte sola, al prezzo dei buchi.
+    /// </summary>
+    public bool UseOurAirportsComplement { get; set; } = true;
+
+    /// <summary>OurAirports, pubblico dominio. ~13 MB.</summary>
+    public string OurAirportsAirportsUrl { get; set; } =
+        "https://davidmegginson.github.io/ourairports-data/airports.csv";
+
+    /// <summary>~4 MB.</summary>
+    public string OurAirportsRunwaysUrl { get; set; } =
+        "https://davidmegginson.github.io/ourairports-data/runways.csv";
 }
 
 
