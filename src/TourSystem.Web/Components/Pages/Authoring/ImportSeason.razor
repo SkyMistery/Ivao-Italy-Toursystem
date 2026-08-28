@@ -1,0 +1,274 @@
+@page "/staff/seasons/import"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = TourSystemRoles.TourManager)]
+
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authoring
+@using TourSystem.Application.Authorization
+@using TourSystem.Infrastructure.Authoring
+
+@inject IStringLocalizer<UiText> T
+@inject SeasonPlanInterpreter Interpreter
+@inject SeasonDiffCalculator Differ
+@inject SeasonImporter Importer
+@inject DivisionOptions Division
+
+<PageTitle>@T["Import_Title"]</PageTitle>
+
+<h1>@T["Import_Title"]</h1>
+<p class="lede">@T["Import_Lede"]</p>
+
+<section>
+    <label class="file">
+        <InputFile OnChange="OnFileChosen" accept=".xlsx" disabled="@_busy" />
+    </label>
+    @if (_fileName is not null)
+    {
+        <p class="filename">@_fileName</p>
+    }
+</section>
+
+@if (_busy)
+{
+    <p role="status">@T["Import_Working"]</p>
+}
+
+@if (_issues.Count > 0)
+{
+    <section class="issues">
+        <h2>@T["Import_Issues"]</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>@T["Import_Where"]</th>
+                    <th>@T["Import_Problem"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var issue in _issues)
+                {
+                    <tr class="@(issue.Severity == IssueSeverity.Error ? "error" : "warning")">
+                        <td><code>@issue.Where</code></td>
+                        <td>@issue.Message</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_issues.Any(i => i.Severity == IssueSeverity.Error))
+        {
+            <p class="blocked">@T["Import_Blocked"]</p>
+        }
+    </section>
+}
+
+@if (_diff is not null && _plan is not null)
+{
+    <section class="preview">
+        <h2>@T["Import_Preview"]</h2>
+
+        @if (_diff.ChangesNothing)
+        {
+            <p class="unchanged">@T["Import_NothingChanges"]</p>
+        }
+        else
+        {
+            <p>
+                @T["Import_Summary", _diff.Created, _diff.Updated, _diff.Unchanged, _diff.Missing]
+            </p>
+        }
+
+        <table>
+            <thead>
+                <tr>
+                    <th>@T["Import_Row"]</th>
+                    <th>@T["Import_Change"]</th>
+                    <th>@T["Import_Fields"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var tour in _diff.Tours.Where(t => t.Kind != ChangeKind.Unchanged))
+                {
+                    <tr class="@Css(tour.Kind)">
+                        <td>@T["Import_TourRow", tour.Slug]</td>
+                        <td>@Label(tour.Kind)</td>
+                        <td>@string.Join(" · ", tour.Fields.Select(f => f.ToString()))</td>
+                    </tr>
+                }
+                @foreach (var leg in _diff.Legs.Where(l => l.Kind != ChangeKind.Unchanged))
+                {
+                    <tr class="@Css(leg.Kind)">
+                        <td>@T["Import_LegRow", leg.TourSlug, leg.LegNo, leg.Route]</td>
+                        <td>@Label(leg.Kind)</td>
+                        <td>@string.Join(" · ", leg.Fields.Select(f => f.ToString()))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (_diff.Missing > 0)
+        {
+            <p class="warning-box">@T["Import_MissingWarning", _diff.Missing]</p>
+        }
+
+        <h2>@T["Import_Apply"]</h2>
+        <fieldset disabled="@_busy">
+            <legend>@T["Import_Mode"]</legend>
+
+            <label>
+                <input type="radio" name="mode" checked="@(_mode == ImportMode.Merge)"
+                       @onchange="@(() => _mode = ImportMode.Merge)" />
+                <strong>@T["Import_ModeMerge"]</strong> — @T["Import_ModeMergeHelp"]
+            </label>
+
+            <label>
+                <input type="radio" name="mode" checked="@(_mode == ImportMode.Replace)"
+                       @onchange="@(() => _mode = ImportMode.Replace)" />
+                <strong>@T["Import_ModeReplace"]</strong> — @T["Import_ModeReplaceHelp"]
+            </label>
+
+            <label class="reason">
+                @T["Import_Reason"]
+                <input type="text" maxlength="400" @bind="_reason" @bind:event="oninput" />
+            </label>
+            <p class="hint">@T["Import_ReasonHelp"]</p>
+
+            <button type="button" disabled="@(!CanApply)" @onclick="ApplyAsync">
+                @T["Import_Confirm"]
+            </button>
+        </fieldset>
+    </section>
+}
+
+@if (_outcome is { Applied: true })
+{
+    <section class="done">
+        <h2>@T["Import_Done"]</h2>
+        <p>
+            @T["Import_DoneSummary",
+                _outcome.Counters.ToursCreated, _outcome.Counters.ToursUpdated,
+                _outcome.Counters.LegsCreated, _outcome.Counters.LegsUpdated,
+                _outcome.Counters.LegsRetired, _outcome.Counters.LegsDeleted]
+        </p>
+    </section>
+}
+
+@if (_outcome is { Applied: false, Refusals.Count: > 0 })
+{
+    <section class="issues">
+        <h2>@T["Import_Refused"]</h2>
+        <p class="blocked">@T["Import_RefusedBody"]</p>
+        <ul>
+            @foreach (var refusal in _outcome.Refusals)
+            {
+                <li>@refusal.Message</li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>
+    /// Un file di stagione sta in poche centinaia di kilobyte. Il limite serve a
+    /// non tenere in memoria un file che qualcuno ha caricato per sbaglio.
+    /// </summary>
+    private const long MaxFileSize = 8 * 1024 * 1024;
+
+    private string? _fileName;
+    private bool _busy;
+    private IReadOnlyList<PlanIssue> _issues = [];
+    private SeasonPlan? _plan;
+    private SeasonDiff? _diff;
+    private ImportOutcome? _outcome;
+    private ImportMode _mode = ImportMode.Merge;
+    private string _reason = string.Empty;
+
+    private bool CanApply =>
+        !_busy && _plan is not null && !string.IsNullOrWhiteSpace(_reason);
+
+    private async Task OnFileChosen(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        _fileName = e.File.Name;
+        _issues = [];
+        _plan = null;
+        _diff = null;
+        _outcome = null;
+
+        try
+        {
+            // ClosedXML vuole uno stream navigabile, e quello del browser non lo
+            // e': si copia in memoria prima di leggere.
+            using var buffer = new MemoryStream();
+            await using (var upload = e.File.OpenReadStream(MaxFileSize))
+            {
+                await upload.CopyToAsync(buffer);
+            }
+
+            buffer.Position = 0;
+
+            var workbook = SeasonWorkbookReader.Read(buffer);
+            var result = Interpreter.Interpret(workbook, Division.Code);
+
+            _issues = result.Issues;
+            _plan = result.Plan;
+
+            if (_plan is not null)
+            {
+                _diff = await Differ.CompareAsync(_plan, CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            // Un file che non e' un XLSX, o rotto: si dice, non si esplode.
+            _issues = [PlanIssue.Error(new WorkbookLocation(_fileName ?? "file", 0), ex.Message)];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (_plan is null)
+        {
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            _outcome = await Importer.ImportAsync(_plan, _mode, _reason.Trim(), CancellationToken.None);
+
+            if (_outcome.Applied)
+            {
+                // Dopo aver scritto, l'anteprima e' vecchia: mostrarla ancora
+                // farebbe credere che ci sia altro da applicare.
+                _diff = null;
+                _plan = null;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string Label(ChangeKind kind) => kind switch
+    {
+        ChangeKind.Create => T["Import_KindCreate"],
+        ChangeKind.Update => T["Import_KindUpdate"],
+        ChangeKind.Missing => T["Import_KindMissing"],
+        _ => T["Import_KindUnchanged"],
+    };
+
+    private static string Css(ChangeKind kind) => kind switch
+    {
+        ChangeKind.Create => "create",
+        ChangeKind.Update => "update",
+        ChangeKind.Missing => "missing",
+        _ => "unchanged",
+    };
+}

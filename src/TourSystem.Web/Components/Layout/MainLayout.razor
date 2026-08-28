@@ -1,6 +1,21 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authorization
+@inject IStringLocalizer<UiText> T
 
-@Body
+<header class="site">
+    <a class="brand" href="/">@T["Site_Name"]</a>
+    <nav>
+        <AuthorizeView Roles="@TourSystemRoles.TourManager">
+            <a href="/staff/seasons/import">@T["Nav_Import"]</a>
+        </AuthorizeView>
+        <a href="/account">@T["Nav_Account"]</a>
+    </nav>
+</header>
+
+<main>
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

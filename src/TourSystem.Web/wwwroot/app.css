@@ -36,3 +36,80 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* ─────────────────────────────────────────────────────────────────────────────
+   Stili minimi, di servizio. NON sono il design del sito: i token di marca di
+   Atmosphere (ADR-005) arrivano quando ci sara' la pipeline che li porta dentro
+   senza forkarli nel repository. Fino ad allora, meglio neutro che finto-IVAO.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --testo: #1c1d2b;
+  --tenue: #606282;
+  --bordo: #d2d3e0;
+  --sfondo-tenue: #f7f8fc;
+  --nuovo: #1f7a45;
+  --cambiato: #8a6100;
+  --mancante: #a12a2a;
+}
+
+body {
+  margin: 0;
+  color: var(--testo);
+  font-family: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+header.site {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--bordo);
+}
+
+header.site .brand { font-weight: 700; text-decoration: none; color: var(--testo); }
+header.site nav { display: flex; gap: 1rem; }
+header.site nav a { color: var(--tenue); text-decoration: none; }
+header.site nav a:hover { color: var(--testo); text-decoration: underline; }
+
+main { padding: 1.5rem; max-width: 72rem; }
+
+h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+p.lede { color: var(--tenue); margin-top: 0; }
+p.hint, p.filename { color: var(--tenue); font-size: 0.9rem; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--bordo); vertical-align: top; }
+th { color: var(--tenue); font-weight: 600; }
+code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace; font-size: 0.9em; }
+
+tr.create td:nth-child(2) { color: var(--nuovo); font-weight: 600; }
+tr.update td:nth-child(2) { color: var(--cambiato); font-weight: 600; }
+tr.missing td:nth-child(2) { color: var(--mancante); font-weight: 600; }
+tr.error td { color: var(--mancante); }
+tr.warning td { color: var(--cambiato); }
+
+p.blocked, p.warning-box {
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--mancante);
+  background: var(--sfondo-tenue);
+}
+p.warning-box { border-left-color: var(--cambiato); }
+p.unchanged { color: var(--tenue); }
+
+fieldset { border: 1px solid var(--bordo); padding: 1rem; margin: 0; }
+fieldset legend { color: var(--tenue); padding: 0 0.4rem; }
+fieldset label { display: block; margin-bottom: 0.6rem; }
+label.reason { margin-top: 1rem; }
+label.reason input { display: block; width: 100%; max-width: 40rem; padding: 0.4rem; margin-top: 0.25rem; }
+
+button {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1.2rem;
+  border: 1px solid var(--testo);
+  background: var(--testo);
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { background: var(--tenue); border-color: var(--tenue); cursor: not-allowed; }

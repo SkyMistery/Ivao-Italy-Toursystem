@@ -42,4 +42,118 @@
   <data name="Site_Name" xml:space="preserve">
     <value>Tour System IVAO Italy</value>
   </data>
+  <data name="Auth_SignInRequired" xml:space="preserve">
+    <value>Prima entra</value>
+  </data>
+  <data name="Auth_Forbidden" xml:space="preserve">
+    <value>Non è per te</value>
+  </data>
+  <data name="Auth_ForbiddenBody" xml:space="preserve">
+    <value>Questa pagina è per i tour manager. Se pensi che sia un errore, la tua carica IVAO può essere cambiata dopo l'ultimo accesso: esci e rientra.</value>
+  </data>
+  <data name="Nav_Import" xml:space="preserve">
+    <value>Importa una stagione</value>
+  </data>
+  <data name="Nav_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Import_Title" xml:space="preserve">
+    <value>Importa una stagione</value>
+  </data>
+  <data name="Import_Lede" xml:space="preserve">
+    <value>Carica il file della stagione. Non viene scritto niente finché non hai visto che cosa cambierebbe e detto di sì.</value>
+  </data>
+  <data name="Import_Working" xml:space="preserve">
+    <value>Sto lavorando…</value>
+  </data>
+  <data name="Import_Issues" xml:space="preserve">
+    <value>Quello che il file dice e non si può fare</value>
+  </data>
+  <data name="Import_Where" xml:space="preserve">
+    <value>dove</value>
+  </data>
+  <data name="Import_Problem" xml:space="preserve">
+    <value>problema</value>
+  </data>
+  <data name="Import_Blocked" xml:space="preserve">
+    <value>Finché non sono risolti non si importa niente. Gli avvisi da soli non bloccano.</value>
+  </data>
+  <data name="Import_Preview" xml:space="preserve">
+    <value>Che cosa cambierebbe</value>
+  </data>
+  <data name="Import_NothingChanges" xml:space="preserve">
+    <value>Niente. Questo file è già nel database, identico.</value>
+  </data>
+  <data name="Import_Summary" xml:space="preserve">
+    <value>{0} creati · {1} aggiornati · {2} invariati · {3} nel database ma non nel file</value>
+  </data>
+  <data name="Import_Row" xml:space="preserve">
+    <value>riga</value>
+  </data>
+  <data name="Import_Change" xml:space="preserve">
+    <value>cambiamento</value>
+  </data>
+  <data name="Import_Fields" xml:space="preserve">
+    <value>campi</value>
+  </data>
+  <data name="Import_TourRow" xml:space="preserve">
+    <value>tour {0}</value>
+  </data>
+  <data name="Import_LegRow" xml:space="preserve">
+    <value>{0} · leg {1} · {2}</value>
+  </data>
+  <data name="Import_MissingWarning" xml:space="preserve">
+    <value>{0} righe stanno nel database e non in questo file. In «integra» restano dove sono; in «sostituisci» le leg vengono ritirate, e i tour interi restano comunque intoccati.</value>
+  </data>
+  <data name="Import_Apply" xml:space="preserve">
+    <value>Importa</value>
+  </data>
+  <data name="Import_Mode" xml:space="preserve">
+    <value>Che cos'è questo file?</value>
+  </data>
+  <data name="Import_ModeMerge" xml:space="preserve">
+    <value>Un pezzo della stagione</value>
+  </data>
+  <data name="Import_ModeMergeHelp" xml:space="preserve">
+    <value>aggiunge e aggiorna quello che contiene, il resto non lo tocca.</value>
+  </data>
+  <data name="Import_ModeReplace" xml:space="preserve">
+    <value>La stagione intera</value>
+  </data>
+  <data name="Import_ModeReplaceHelp" xml:space="preserve">
+    <value>le leg che il file non contiene vengono ritirate, o cancellate se il tour è ancora in bozza. I tour interi non si toccano mai.</value>
+  </data>
+  <data name="Import_Reason" xml:space="preserve">
+    <value>Perché</value>
+  </data>
+  <data name="Import_ReasonHelp" xml:space="preserve">
+    <value>Finisce nella storia di ogni leg che questo cambia, ed è quello che un tour manager leggerà fra sei mesi.</value>
+  </data>
+  <data name="Import_Confirm" xml:space="preserve">
+    <value>Importa</value>
+  </data>
+  <data name="Import_Done" xml:space="preserve">
+    <value>Importata</value>
+  </data>
+  <data name="Import_DoneSummary" xml:space="preserve">
+    <value>Tour: {0} creati, {1} aggiornati. Leg: {2} create, {3} aggiornate, {4} ritirate, {5} cancellate.</value>
+  </data>
+  <data name="Import_Refused" xml:space="preserve">
+    <value>Rifiutata</value>
+  </data>
+  <data name="Import_RefusedBody" xml:space="preserve">
+    <value>Non è stato scritto niente. Un'importazione non può cambiare una leg che qualcuno ha già volato: serve una modifica puntuale e voluta.</value>
+  </data>
+  <data name="Import_KindCreate" xml:space="preserve">
+    <value>nuova</value>
+  </data>
+  <data name="Import_KindUpdate" xml:space="preserve">
+    <value>cambiata</value>
+  </data>
+  <data name="Import_KindMissing" xml:space="preserve">
+    <value>non è nel file</value>
+  </data>
+  <data name="Import_KindUnchanged" xml:space="preserve">
+    <value>invariata</value>
+  </data>
 </root>

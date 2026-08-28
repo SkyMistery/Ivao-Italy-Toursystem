@@ -42,4 +42,118 @@
   <data name="Site_Name" xml:space="preserve">
     <value>IVAO Italy Tour System</value>
   </data>
+  <data name="Auth_SignInRequired" xml:space="preserve">
+    <value>Sign in first</value>
+  </data>
+  <data name="Auth_Forbidden" xml:space="preserve">
+    <value>Not for you</value>
+  </data>
+  <data name="Auth_ForbiddenBody" xml:space="preserve">
+    <value>This page is for tour managers. If you think that's wrong, your IVAO staff position may have changed since your last sign-in: sign out and back in.</value>
+  </data>
+  <data name="Nav_Import" xml:space="preserve">
+    <value>Import a season</value>
+  </data>
+  <data name="Nav_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Import_Title" xml:space="preserve">
+    <value>Import a season</value>
+  </data>
+  <data name="Import_Lede" xml:space="preserve">
+    <value>Load the season workbook. Nothing is written until you have seen what would change and said so.</value>
+  </data>
+  <data name="Import_Working" xml:space="preserve">
+    <value>Working…</value>
+  </data>
+  <data name="Import_Issues" xml:space="preserve">
+    <value>What the file says that cannot be done</value>
+  </data>
+  <data name="Import_Where" xml:space="preserve">
+    <value>where</value>
+  </data>
+  <data name="Import_Problem" xml:space="preserve">
+    <value>problem</value>
+  </data>
+  <data name="Import_Blocked" xml:space="preserve">
+    <value>Nothing can be imported until these are fixed. Warnings alone do not block.</value>
+  </data>
+  <data name="Import_Preview" xml:space="preserve">
+    <value>What would change</value>
+  </data>
+  <data name="Import_NothingChanges" xml:space="preserve">
+    <value>Nothing. This file is already in the database, exactly as it is.</value>
+  </data>
+  <data name="Import_Summary" xml:space="preserve">
+    <value>{0} created · {1} updated · {2} unchanged · {3} in the database but not in the file</value>
+  </data>
+  <data name="Import_Row" xml:space="preserve">
+    <value>row</value>
+  </data>
+  <data name="Import_Change" xml:space="preserve">
+    <value>change</value>
+  </data>
+  <data name="Import_Fields" xml:space="preserve">
+    <value>fields</value>
+  </data>
+  <data name="Import_TourRow" xml:space="preserve">
+    <value>tour {0}</value>
+  </data>
+  <data name="Import_LegRow" xml:space="preserve">
+    <value>{0} · leg {1} · {2}</value>
+  </data>
+  <data name="Import_MissingWarning" xml:space="preserve">
+    <value>{0} rows are in the database but not in this file. In «merge» they are left alone; in «replace» the legs are retired and whole tours are still left alone.</value>
+  </data>
+  <data name="Import_Apply" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_Mode" xml:space="preserve">
+    <value>What is this file?</value>
+  </data>
+  <data name="Import_ModeMerge" xml:space="preserve">
+    <value>Part of the season</value>
+  </data>
+  <data name="Import_ModeMergeHelp" xml:space="preserve">
+    <value>adds and updates what it contains, touches nothing else.</value>
+  </data>
+  <data name="Import_ModeReplace" xml:space="preserve">
+    <value>The whole season</value>
+  </data>
+  <data name="Import_ModeReplaceHelp" xml:space="preserve">
+    <value>legs missing from the file are retired, or deleted if the tour is still a draft. Whole tours are never touched.</value>
+  </data>
+  <data name="Import_Reason" xml:space="preserve">
+    <value>Why</value>
+  </data>
+  <data name="Import_ReasonHelp" xml:space="preserve">
+    <value>It is written into the history of every leg this changes, and it is what a tour manager will read in six months.</value>
+  </data>
+  <data name="Import_Confirm" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_Done" xml:space="preserve">
+    <value>Imported</value>
+  </data>
+  <data name="Import_DoneSummary" xml:space="preserve">
+    <value>Tours: {0} created, {1} updated. Legs: {2} created, {3} updated, {4} retired, {5} deleted.</value>
+  </data>
+  <data name="Import_Refused" xml:space="preserve">
+    <value>Refused</value>
+  </data>
+  <data name="Import_RefusedBody" xml:space="preserve">
+    <value>Nothing was written. An import cannot change a leg somebody has already flown — that needs a deliberate, one-by-one amendment.</value>
+  </data>
+  <data name="Import_KindCreate" xml:space="preserve">
+    <value>new</value>
+  </data>
+  <data name="Import_KindUpdate" xml:space="preserve">
+    <value>changed</value>
+  </data>
+  <data name="Import_KindMissing" xml:space="preserve">
+    <value>not in the file</value>
+  </data>
+  <data name="Import_KindUnchanged" xml:space="preserve">
+    <value>unchanged</value>
+  </data>
 </root>
