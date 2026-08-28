@@ -819,8 +819,8 @@ come garanzia anti-duplicato del progetto — cinque tabelle senza chiave primar
 esterna non creabile, e quattro delle query di §10 in scansione completa. Vedi
 [`VERIFICHE.md`](./VERIFICHE.md) §E5.
 
-**Che cosa contiene oggi il file:** 66 tabelle, 86 chiavi esterne, 181 indici, 57 vincoli `CHECK`,
-6 colonne generate. Accanto c'è [`db/invarianti.test.sql`](../db/invarianti.test.sql), che prova
+**Che cosa contiene oggi il file:** 72 tabelle, 102 chiavi esterne, 213 indici, 88 vincoli
+`CHECK`, 8 colonne generate — contati sul database, che è l'unico posto in cui contarli. Accanto c'è [`db/invarianti.test.sql`](../db/invarianti.test.sql), che prova
 le regole che lo schema deve far rispettare da solo: un solo PIREP aperto per pilota e leg, un
 solo ruolo attivo, una sola versione corrente di ruleset, una sola occupazione per sessione
 tracker, un solo tentativo aperto di rotazione, e l'impossibilità che una leg punti alla rotazione
@@ -2621,6 +2621,13 @@ da nessuna parte).
 
 Ogni fase è rilasciabile e porta valore da sola. Le stime sono a spanne, per una persona che
 ci lavora nei ritagli.
+
+> **Stato al 28/08/2026.** **F0 fatta**, tranne il deploy: soluzione, EF Core sullo schema,
+> login IVAO con i ruoli dalle cariche, configurazione di divisione, i18n con inglese
+> obbligatorio, audit, client API IVAO, catalogo aeroporti e piste. **F1 fatta**: import XLSX
+> idempotente con anteprima delle differenze, form di modifica della leg, clonazione della
+> stagione, workflow di pubblicazione con i controlli di §11bis. 121 test, di cui 70 su MariaDB
+> vera. Il codice sta in `src/`, l'orientamento in `CLAUDE.md`.
 
 | Fase | Contenuto | Valore alla fine della fase | Stima |
 |---|---|---|---|

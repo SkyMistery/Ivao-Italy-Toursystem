@@ -7,9 +7,9 @@
 --
 --      mariadb <db> --force < invarianti.test.sql
 --
---  Esito atteso: 18 statement respinti dal server (1062 / 1451 / 1452 / 4025),
---  38 accettati, e i conteggi finali corretti. Provato su MariaDB 10.11;
---  il bersaglio e 11.4, che non toglie nulla di cio che serve qui.
+--  Esito atteso: 40 statement respinti dal server, e i conteggi finali corretti.
+--  I codici sono 4025 (CHECK), 1452 e 1451 (chiavi esterne), 1062 (unicita').
+--  Provato su MariaDB 11.4 in container, che e' la versione del Plesk.
 -- =============================================================================
 
 INSERT INTO division (id,code,name,timezone,settings_json,created_at) VALUES (1,'IT','IVAO Italy','Europe/Rome','{}',NOW(3));

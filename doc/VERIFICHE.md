@@ -354,9 +354,14 @@ attraverso **`v2/`**, quelle documentate su `api.ivao.aero/docs`. Ne segue che *
 il poller dell'archivio ATC può vivere su `atc.it.ivao.aero` e il Worker Cloudflare si spegne
 quando il nuovo archivio è in servizio.
 
-Da non confondere: **il container e il PC di sviluppo non ci arrivano**. È una limitazione
-dell'ambiente di sviluppo, non dell'infrastruttura di esercizio — motivo per cui il whazzup, in
-questa sessione, si è potuto guardare solo dal browser dell'utente.
+> **Rettifica del 28/08/2026, in giornata.** Qui c'era scritto che «il container e il PC di
+> sviluppo non ci arrivano». **Non è vero**, ed era un assunto mai misurato: dal PC di sviluppo
+> `api.ivao.aero` risponde in 139 ms, con TLS valido, e l'intero client macchina —
+> `client_credentials`, catalogo aeroporti, piste — è stato scritto e provato da lì. Resta vero
+> per `tours.th.ivao.aero`, che si guarda solo dal browser.
+>
+> Vale come promemoria sul metodo: un assunto scritto in un documento e mai misurato ha lo
+> stesso aspetto di un fatto, e costa quanto un errore.
 
 ## E8 — Quanto copre davvero OurAirports sulle piste ⚠️
 

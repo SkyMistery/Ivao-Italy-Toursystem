@@ -340,9 +340,12 @@ database di essere creato** — ed era il vincolo citato tre volte come garanzia
 anti-duplicato del progetto. Il file è l'unico dei due che il server sa
 rifiutare.
 
-**Conseguenze.** 66 tabelle, 86 chiavi esterne, 181 indici. Quattordici query
-degli endpoint provate con `EXPLAIN`: nessuna scansione completa (prima erano
-quattro). Dieci invarianti provati con dati veri.
+**Conseguenze.** Alla stesura: 66 tabelle, 86 chiavi esterne, 181 indici, e
+quattordici query degli endpoint provate con `EXPLAIN` senza scansioni complete.
+**Oggi il file è cresciuto con il progetto** — 72 tabelle, 102 chiavi esterne,
+213 indici, 88 CHECK, 8 colonne generate — e i numeri veri si contano sul
+database, non qui: è il senso stesso di questa decisione. Gli invarianti provati
+sono 40.
 
 ## ADR-017 — La sessione del tracker si occupa e si rilascia
 
