@@ -65,6 +65,7 @@
 | 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
 | 049 | IVAO è la fonte degli aeroporti, OurAirports il paracadute | accettata 28/08/2026, rovescia §8; rettificata in giornata |
 | 050 | Il modello XLSX parla la lingua dello schema | accettata 28/08/2026 |
+| 051 | L'importazione ha due modalità, e non cancella mai da sola | accettata 28/08/2026, completa la 028 |
 
 ---
 
@@ -1536,6 +1537,62 @@ versione precedente trova quattro colonne rinominate (`leg_chaining: free` →
 `unlinked`, `completion_mode: count` → `any_n`, `rotation_mode`/`rotation_partial`
 → `rotation_order`/`rotation_atomicity`) e tre sparite. Nessuno l'ha ancora
 compilata: è il momento giusto per farlo.
+
+## ADR-051 — L'importazione ha due modalità, e non cancella mai da sola
+
+**Contesto.** ADR-028 aveva deciso il grosso: chiave `(tour, numero di leg)`,
+anteprima riga per riga, **rifiuto in blocco se il cambiamento tocca una leg già
+volata**. Restava aperta la domanda più scomoda: che cosa fare di quello che sta
+nel database e **non** nel file.
+
+**Decisione.** Due modalità, scelte da chi importa, con il default sulla più
+timida.
+
+| | Cosa fa con quello che il file non contiene |
+|---|---|
+| **Integra** *(default)* | niente. Lo mostra nell'anteprima e lo lascia stare |
+| **Sostituisci** | il file è la stagione intera, e quello che manca va gestito |
+
+In **Sostituisci**, per una leg che il file non contiene più:
+
+1. se ha dei **PIREP** → l'intera importazione **si rifiuta** (è ADR-028, e vale
+   sopra tutto il resto);
+2. se il tour è in **bozza** → si **cancella**: nessuno ha mai potuto volarla, e
+   il file è la verità;
+3. se il tour è **pubblicato** → si **ritira** (`is_active = 0`), con una riga in
+   `leg_amendment` che ne registra il prima, il dopo e il motivo.
+
+**Un tour intero che sparisce dal file non si tocca mai**, in nessuna delle due
+modalità: si segnala e basta.
+
+**Perché due modalità.** Perché un file parziale è normale — si corregge un tour
+per volta — e senza la distinzione, importare un file con **un** tour
+cancellerebbe il resto della stagione. È un errore che si fa davvero: un foglio
+filtrato, un file vecchio, una copia salvata a metà. Un'importazione che può
+distruggere una stagione per distrazione non verrebbe usata, e il piano di F1
+poggia sul fatto che la si usi (ADR-028: la correzione di massa passa dal
+re-import).
+
+**Perché ritirare e non cancellare.** Lo dice §5.2: dopo la pubblicazione le leg
+sono immutabili, e si modificano solo con un amendment motivato. Ma la ragione
+vera è che una leg ritirata **resta visibile a un tour manager**, che può
+rimetterla o toglierla per davvero; una leg cancellata è una decisione presa da
+un file al posto di una persona.
+
+**Perché mai un tour intero.** Un tour che sparisce da un file è quasi sempre un
+file sbagliato, non una decisione. E la differenza fra le due cose non si può
+leggere da un foglio di calcolo.
+
+**Cosa la rimetterebbe in discussione.** Un uso reale in cui la modalità
+Sostituisci risulti sempre quella scelta: vorrebbe dire che il default è
+sbagliato, e che i tour manager lavorano a stagione intera e non a tour.
+
+**Conseguenze.** Ogni importazione pretende un **motivo**, perché
+`leg_amendment.reason` è `NOT NULL` e non per caso: finisce nella storia della
+leg. Il ritiro è **reversibile** — se un import successivo rimette la leg,
+`is_active` torna vero — altrimenti sarebbe una porta a senso unico, e
+l'idempotenza vale nei due versi o non vale. Serve una schermata che mostri le
+righe `Missing` a chi pubblica: senza, il segnale c'è ma non lo vede nessuno.
 
 ---
 

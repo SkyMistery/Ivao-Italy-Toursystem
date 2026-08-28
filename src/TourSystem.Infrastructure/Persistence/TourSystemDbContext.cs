@@ -37,6 +37,7 @@ public sealed class TourSystemDbContext(DbContextOptions<TourSystemDbContext> op
     public DbSet<LegCallsignRule> LegCallsignRules => Set<LegCallsignRule>();
     public DbSet<LegRule> LegRules => Set<LegRule>();
     public DbSet<LegManoeuvre> LegManoeuvres => Set<LegManoeuvre>();
+    public DbSet<LegAmendment> LegAmendments => Set<LegAmendment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
