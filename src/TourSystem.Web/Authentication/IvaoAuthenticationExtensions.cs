@@ -63,7 +63,17 @@ public static partial class IvaoAuthenticationExtensions
                 // PKCE è l'unica prova che lega la richiesta alla risposta, visto che
                 // il nonce non sopravvive al giro (ADR-046). Deve restare acceso.
                 options.UsePkce = true;                       // S256: l'issuer lo dichiara
-                options.ProtocolValidator.RequireNonce = ivao.RequireNonce;
+
+                // A nonce spento non basta il flag: il validatore standard rifiuta
+                // lo stesso un id_token che porti un nonce inatteso, e quello di
+                // IVAO ne porta sempre uno. Vedi NonceAgnosticProtocolValidator.
+                if (!ivao.RequireNonce)
+                {
+                    options.ProtocolValidator = new NonceAgnosticProtocolValidator
+                    {
+                        RequireNonce = false,
+                    };
+                }
 
                 options.SaveTokens = true;
                 options.GetClaimsFromUserInfoEndpoint = true;

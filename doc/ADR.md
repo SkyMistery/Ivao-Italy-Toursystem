@@ -1285,11 +1285,17 @@ autoconsistente**: porta `sub`, `aud`, `type`, `scope`, `redirectUrl`, `pkce` e
 `jti` — e **nessun nonce**. Il valore non sopravvive al passaggio, quindi nessun
 cookie potrà mai combaciare.
 
-**Decisione.** `RequireNonce = false`, e di conseguenza il nonce non viene
-nemmeno più inviato. **PKCE con S256 resta obbligatorio**, e con lui il
-parametro `state` correlato al cookie. La scelta è una voce di configurazione,
-`Ivao:RequireNonce`, non una costante nel codice: il giorno in cui IVAO
-trasportasse il nonce, si riaccende senza ricompilare.
+**Decisione.** `RequireNonce = false` **e** un validatore di protocollo che il
+nonce non lo guarda (`NonceAgnosticProtocolValidator`). Il flag da solo non
+basta: il validatore standard solleva `IDX21323` anche a nonce spento, quando
+l'id_token ne porta uno e il client non ne ha uno atteso — e l'id_token di IVAO
+**porta sempre un nonce, anche quando la richiesta di autorizzazione non ne
+contiene alcuno**. Verificato: dopo aver smesso di inviarlo, il claim tornava
+comunque. Tutto il resto della validazione di protocollo — `c_hash`, `at_hash`,
+coerenza della risposta — resta quella standard. **PKCE con S256 resta
+obbligatorio**, e con lui il parametro `state` correlato al cookie. La scelta è
+una voce di configurazione, `Ivao:RequireNonce`, non una costante nel codice: il
+giorno in cui IVAO trasportasse il nonce, si riaccende senza ricompilare.
 
 **Perché.** Il nonce difende da una cosa precisa: che un id_token ottenuto
 altrove venga riusato su una sessione diversa. Nel flusso *authorization code*
@@ -1308,7 +1314,11 @@ flusso non lo useremo.
 **Conseguenze.** Nessuna sull'architettura. La `response_mode` è dichiarata
 `query`, perché è ciò che l'issuer fa comunque a prescindere da cosa gli si
 chieda: chiedere `form_post` e riceversi una query è una bugia in più nel
-codice. Va detto nella documentazione di deployment che il login IVAO non usa
+codice. In compenso lo stesso login ha chiuso una domanda aperta di F0: le
+cariche IVAO arrivano **dentro l'id_token** come claim
+`ivao.aero/staff_positions`, insieme a `ivao.aero/permissions` e
+`ivao.aero/division`. La derivazione dei ruoli di ADR-006 non ha bisogno di una
+chiamata separata all'API. Va detto nella documentazione di deployment che il login IVAO non usa
 il nonce e perché — chi eredita il sistema, o chi lo forka, non deve dedurlo da
 una riga di configurazione.
 
