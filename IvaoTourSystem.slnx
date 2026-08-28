@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TourSystem.Application/TourSystem.Application.csproj" />
+    <Project Path="src/TourSystem.Contracts/TourSystem.Contracts.csproj" />
+    <Project Path="src/TourSystem.Domain/TourSystem.Domain.csproj" />
+    <Project Path="src/TourSystem.Infrastructure/TourSystem.Infrastructure.csproj" />
+    <Project Path="src/TourSystem.Validation/TourSystem.Validation.csproj" />
+    <Project Path="src/TourSystem.Web/TourSystem.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TourSystem.IntegrationTests/TourSystem.IntegrationTests.csproj" />
+    <Project Path="tests/TourSystem.UnitTests/TourSystem.UnitTests.csproj" />
+  </Folder>
+</Solution>

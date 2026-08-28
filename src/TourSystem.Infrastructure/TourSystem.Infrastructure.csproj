@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TourSystem.Application\TourSystem.Application.csproj" />
+    <ProjectReference Include="..\TourSystem.Domain\TourSystem.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

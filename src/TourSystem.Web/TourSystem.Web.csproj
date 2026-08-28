@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TourSystem.Application\TourSystem.Application.csproj" />
+    <ProjectReference Include="..\TourSystem.Infrastructure\TourSystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\TourSystem.Validation\TourSystem.Validation.csproj" />
+    <ProjectReference Include="..\TourSystem.Contracts\TourSystem.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

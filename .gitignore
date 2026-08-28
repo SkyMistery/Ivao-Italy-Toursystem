@@ -483,7 +483,6 @@ $RECYCLE.BIN/
 
 # --- Tour System ---
 # Segreti locali: mai nel repo (client secret OIDC, connection string, SMTP)
-appsettings.Development.json
 appsettings.Local.json
 *.user
 secrets.json
