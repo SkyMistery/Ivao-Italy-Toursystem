@@ -27,7 +27,8 @@ righe appena scritte. Tutto il resto discende da qui.
 
 ## 2. Le prove, perché un documento di metodo senza prove è esattamente il difetto che descrive
 
-Cinque cose trovate il 28/08/2026, tutte in codice che sembrava a posto:
+Sette cose trovate il 28/08/2026, tutte in codice che sembrava a posto. Le prime
+cinque le ha trovate un test nuovo:
 
 | Dove | La prosa diceva | Il codice faceva |
 |---|---|---|
@@ -39,6 +40,22 @@ Cinque cose trovate il 28/08/2026, tutte in codice che sembrava a posto:
 
 Le ultime tre sono state trovate **dal primo test che le guardava**. Non erano
 sottili: erano invisibili perché nessuna macchina le aveva mai lette.
+
+E poi il cancello si è acceso, e alla **prima esecuzione** ne ha trovate altre due
+— che sono le più istruttive di tutte, perché non erano invisibili: erano
+**verdi**.
+
+| Dove | Sulla mia macchina | Dove il sistema vive |
+|---|---|---|
+| `SupportedLanguages` | «una lingua inventata viene scartata» — vero su Windows | su Linux .NET usa ICU, che una cultura inventata **la fabbrica**: `zz-QQ-nonexiste` passava. Il Plesk è Linux |
+| Dodici test di integrazione | verdi, perché `airport_cache` era piena da mesi | su un database appena creato è vuota, e ogni ICAO risulta fuori catalogo |
+
+Il difetto della cultura è il caso limite della tesi di questo documento: **il
+test non era assente, era verde nel posto sbagliato**. Nessuna quantità di
+riletture attente lo avrebbe trovato su Windows. Il secondo è la stessa cosa
+sull'altro asse: un test che dipende da uno stato che nessuno ha messo lì
+apposta non prova quello che dice di provare — prova che la tua macchina è la
+tua macchina.
 
 ---
 

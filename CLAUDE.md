@@ -56,9 +56,13 @@ dotnet test tests/TourSystem.IntegrationTests/TourSystem.IntegrationTests.csproj
 MARIADB="docker exec -i toursystem-db mariadb" bash db/prova-invarianti.sh   # le 40 violazioni
 ```
 
-Gli stessi tre passi girano in CI (`.github/workflows/ci.yml`): schema su MariaDB 11.4,
-invarianti, build senza warning e tutti i test. **Se il repository non finisce su GitHub, i tre
-passi si traducono riga per riga** — vedi l'intestazione del workflow.
+Gli stessi tre passi girano in CI su ogni push (`.github/workflows/ci.yml`): schema su MariaDB
+11.4, invarianti, build senza warning e tutti i test. Il repository è
+[SkyMistery/Ivao-Italy-Toursystem](https://github.com/SkyMistery/Ivao-Italy-Toursystem),
+pubblico — coerente con ADR-002, che distribuisce il progetto per fork.
+⚠️ La CI gira su **ubuntu**, e non è un dettaglio: alla prima esecuzione ha trovato un difetto
+che su Windows non si vedeva (vedi [`METODO.md`](doc/METODO.md) §2). È l'ambiente del Plesk, non
+quello di sviluppo, ad avere ragione.
 
 Le credenziali IVAO stanno in `dotnet user-secrets` sul progetto Web (`Ivao:ClientId`,
 `Ivao:ClientSecret`), **mai nel repository**. Quelle attuali sono temporanee e vanno sostituite.
