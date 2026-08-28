@@ -27,7 +27,11 @@ def sheet(name, title, intro, headers, widths, example, notes=None):
         cell.font = H_FONT; cell.fill = H_FILL; cell.border = BOX
         cell.alignment = Alignment(vertical="center", wrap_text=True)
     ws.row_dimensions[r].height = 30
+    # La riga di esempio comincia con '#': e' la convenzione con cui
+    # l'importatore la riconosce e la salta, e resta visibile a chi compila.
     for c, v in enumerate(example, 1):
+        if c == 1 and isinstance(v, str) and v and not v.startswith("#"):
+            v = "#" + v
         cell = ws.cell(row=r+1, column=c, value=v)
         cell.font = EX_FONT; cell.border = BOX
     for rr in range(r+2, r+2+40):
@@ -37,9 +41,11 @@ def sheet(name, title, intro, headers, widths, example, notes=None):
     for c, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(c)].width = w
     ws.freeze_panes = ws.cell(row=r+1, column=1)
+    # Anche le note cominciano con '#': stanno nella stessa colonna dei dati, e
+    # senza un marcatore l'importatore le leggerebbe come righe da importare.
     if notes:
         for i, n in enumerate(notes):
-            cell = ws.cell(row=r+2+42+i, column=1, value=n)
+            cell = ws.cell(row=r+2+42+i, column=1, value="# " + n)
             cell.font = NOTE
     return ws, r
 
@@ -96,98 +102,108 @@ ws.column_dimensions["A"].width = 110
 ws2 = wb.create_sheet("Stagione")
 ws2["A1"] = "Stagione"; ws2["A1"].font = TITLE
 ws2["A2"] = "Una sola riga. Definisce il contenitore dei tour."; ws2["A2"].font = NOTE
+# I parametri di divisione (tetto giornaliero complessivo, confine del giorno)
+# NON stanno qui: sono configurazione di divisione, non della stagione. Quelli
+# per tour (scadenza del report, tolleranza dopo un reject) stanno sul tour.
 campi = [("division_code", "IT", "codice divisione"),
          ("year", 2027, "anno della stagione"),
-         ("name", "Stagione 2027", "nome mostrato"),
-         ("report_deadline_days", 7, "RR1 — giorni per riportare una leg"),
-         ("report_deadline_mode", "warn", "warn = avvisa · block = rifiuta"),
-         ("daily_limit_division", 10, "tetto leg/giorno su TUTTI i tour insieme"),
-         ("day_boundary", "utc", "utc · local — come si conta «il giorno»"),
-         ("reject_grace_minutes", 720, "§7.2.2 — tolleranza dopo un reject")]
+         ("name", "Stagione 2027", "nome mostrato")]
 for i, (k, v, d) in enumerate(campi, start=4):
     a = ws2.cell(row=i, column=1, value=k); a.font = Font(name=FONT, bold=True, size=10); a.border = BOX
     b = ws2.cell(row=i, column=2, value=v); b.font = BODY; b.fill = IN_FILL; b.border = BOX
     c = ws2.cell(row=i, column=3, value=d); c.font = NOTE
 ws2.column_dimensions["A"].width = 24; ws2.column_dimensions["B"].width = 18; ws2.column_dimensions["C"].width = 60
-dv(ws2, "B", 8, 8, ["warn", "block"], "warn oppure block")
-dv(ws2, "B", 10, 10, ["utc", "local"], "utc oppure local")
 
 # ── Tour ─────────────────────────────────────────────────────────────────────
 tour_headers = [
  "tour_slug", "parent_tour_slug", "required_subtours", "name", "category", "starts_on", "ends_on",
- "generation_mode", "leg_order", "leg_chaining", "hubs", "completion_mode", "required_legs", "required_nm",
- "rotation_mode", "rotation_partial", "daily_limit_tour",
+ "generation_mode", "leg_order", "leg_chaining", "hubs", "start_at_hub", "return_to_hub",
+ "completion_mode", "required_legs", "required_nm",
+ "rotation_order", "rotation_atomicity", "within_rotation_order", "max_rotation_span_hours",
+ "daily_limit_tour", "report_deadline_days", "report_deadline_mode", "reject_grace_minutes",
  "allow_diversion", "diversion_max_gap_hours",
  "flight_rules", "callsign_pattern", "default_aircraft", "allowed_wtc",
- "max_altitude_ft", "points_per_leg", "award_name", "description", "notes",
+ "max_altitude_ft", "required_alternate", "points_per_leg", "award_name", "description", "notes",
 ]
-tour_widths = [18, 18, 12, 30, 14, 12, 12, 16, 14, 14, 18, 16, 13, 13, 14, 15, 15, 16, 24, 12, 20, 22, 12, 14, 13, 26, 40, 34]
+tour_widths = [18, 18, 12, 30, 14, 12, 12, 16, 14, 14, 18, 12, 13, 16, 13, 13,
+               15, 16, 20, 22, 15, 20, 20, 20, 16, 24, 12, 20, 22, 12, 14, 17, 13, 26, 40, 34]
 tour_example = [
  "dangerous-2027", "", "", "Dangerous Airports 2027", "tour", "2027-01-01", "2027-12-31",
- "authored", "free", "free", "", "all", "", "", "off", "", 4, "si", 168,
- "ifr", "IVAO####", "A32N,B738,DH8D", "L,M", "", 10, "Dangerous Airports 2027",
+ "authored", "free", "unlinked", "", "no", "no", "all", "", "",
+ "", "", "", "", 4, 7, "warn", 720, "si", 168,
+ "ifr", "IVAO####", "A32N,B738,DH8D", "L,M", "", "si", 10, "Dangerous Airports 2027",
  "Dodici scali difficili, uno al mese.", "regolamento individuale nel foglio Regole",
 ]
 tour_notes = [
- "parent_tour_slug  vuoto per un tour normale. Compilato = questa riga è un SUBTOUR del tour indicato (es. lowcost-fr con padre lowcost).",
- "required_subtours  si compila SOLO sulla riga del tour padre: quanti subtour servono per il suo award. Il padre non ha leg proprie.",
- "leg_order      sequential = le leg vanno volate in ordine · free = in qualsiasi ordine",
- "leg_chaining   linked = l'arrivo della leg N è la partenza della N+1 · free = nessun vincolo · hub = free ma ogni leg parte o arriva in un hub",
- "hubs           elenco ICAO separati da virgola, serve solo se leg_chaining = hub o se rotation_mode è acceso",
- "generation_mode  authored = le rotazioni le scrivi tu · pilot_life = le leg sono un POOL senza ordine e le rotazioni le propone il sistema (ADR-043). Con pilot_life leg_order deve essere free.",
- "completion_mode all = servono tutte le leg · count = ne bastano «required_legs» · distance = servono «required_nm» miglia · points = soglia di punti in required_legs",
- "required_nm     solo con completion_mode = distance: miglia da accumulare. Si contano le GCD fra i due aeroporti della leg, NON le miglia effettivamente volate.",
- "rotation_mode  off = si vola per leg · on = si vola solo per rotazioni intere (una rotazione = i voli di una giornata)",
- "rotation_partial  se rotation_mode = on: no = la rotazione conta solo se completata tutta · yes = valgono anche le singole leg",
- "daily_limit_tour  tetto di leg al giorno su QUESTO tour. Vuoto = nessun tetto oltre a quello di stagione.",
- "allow_diversion  si = il pilota che dirotta puo completare la leg ripartendo dall'aeroporto di dirottamento (ADR-042). no = la leg va rivolata.",
- "diversion_max_gap_hours  quanto tempo puo passare fra l'atterraggio di dirottamento e la ripartenza. 168 = sette giorni (default).",
- "flight_rules   ifr · vfr · any",
+ "parent_tour_slug  vuoto per un tour normale. Compilato = questa riga e un SUBTOUR del tour indicato.",
+ "required_subtours  si compila SOLO sulla riga del tour padre: quanti subtour servono per il suo award.",
+ "                   Il padre non ha leg proprie, e i subtour devono essere almeno due.",
+ "leg_order      sequential = le leg vanno volate in ordine - free = in qualsiasi ordine",
+ "leg_chaining   linked = l arrivo della leg N e la partenza della N+1 - unlinked = nessun vincolo",
+ "hubs           elenco ICAO separati da virgola. Con start_at_hub o return_to_hub = si, ogni leg deve",
+ "               partire o arrivare in uno di questi.",
+ "generation_mode  authored = le rotazioni le scrivi tu - pilot_life = le leg sono un POOL senza ordine",
+ "                 e le rotazioni le propone il sistema (ADR-043). Con pilot_life leg_order deve essere free.",
+ "completion_mode all = servono tutte le leg - any_n = ne bastano required_legs - distance = servono",
+ "                required_nm miglia. NON esiste un completamento a punti.",
+ "required_nm     solo con completion_mode = distance: miglia da accumulare. Si contano le GCD fra i due",
+ "                aeroporti della leg, NON le miglia effettivamente volate.",
+ "rotation_order / rotation_atomicity / within_rotation_order  si compilano solo se il tour si vola per",
+ "                rotazioni. Vuoti = si vola per leg singole.",
+ "daily_limit_tour  tetto di leg al giorno su QUESTO tour. Vuoto = nessun tetto oltre a quello di divisione.",
+ "report_deadline_days / _mode  giorni per riportare una leg, e cosa succede se si sfora: warn avvisa,",
+ "                block rifiuta.",
+ "allow_diversion  si = il pilota che dirotta puo completare la leg ripartendo dall aeroporto di",
+ "                 dirottamento (ADR-042). no = la leg va rivolata.",
+ "diversion_max_gap_hours  quanto tempo puo passare fra l atterraggio di dirottamento e la ripartenza.",
+ "                 168 = sette giorni (default).",
+ "flight_rules   ifr - vfr - any",
  "callsign_pattern  # = una cifra, ? = una lettera. Vuoto = nessun vincolo. Es. IVAO#### oppure ??###",
  "allowed_wtc    L,M,H,J separati da virgola. Vuoto = tutti.",
- "points_per_leg valore di default; una leg può sovrascriverlo nella sua riga.",
- "award_name     nome esatto dell'award da assegnare a fine tour. L'assegnazione resta manuale: parte solo una mail.",
+ "required_alternate  si = il piano di volo deve dichiarare un alternato reale (GR12). Vuoto = come da",
+ "                 regolamento di divisione. NON e una colonna della leg: e una regola del tour.",
+ "points_per_leg valore di default; una leg puo sovrascriverlo nella sua riga.",
+ "award_name     nome esatto dell award da assegnare a fine tour. L assegnazione resta manuale.",
 ]
 ws_t, r_t = sheet("Tour", "Tour della stagione",
                   "Una riga per tour. tour_slug è la chiave usata dal foglio Leg. Un subtour è una riga come le altre, con parent_tour_slug compilato.",
                   tour_headers, tour_widths, tour_example, tour_notes)
-dv(ws_t, "C", r_t+2, r_t+41, ["tour", "event", "online_day"], "tour · event · online_day")
-dv(ws_t, "F", r_t+2, r_t+41, ["sequential", "free"], "sequential · free")
-dv(ws_t, "G", r_t+2, r_t+41, ["linked", "free", "hub"], "linked · free · hub")
-dv(ws_t, "I", r_t+2, r_t+41, ["all", "count", "points"], "all · count · points")
-dv(ws_t, "K", r_t+2, r_t+41, ["off", "on"], "off · on")
-dv(ws_t, "L", r_t+2, r_t+41, ["no", "yes"], "no · yes")
-dv(ws_t, "N", r_t+2, r_t+41, ["ifr", "vfr", "any"], "ifr · vfr · any")
+dv(ws_t, "E", r_t+2, r_t+41, ["tour", "event", "online_day"], "tour · event · online_day")
+dv(ws_t, "H", r_t+2, r_t+41, ["authored", "pilot_life"], "authored · pilot_life")
+dv(ws_t, "I", r_t+2, r_t+41, ["sequential", "free"], "sequential · free")
+dv(ws_t, "J", r_t+2, r_t+41, ["linked", "unlinked"], "linked · unlinked")
+dv(ws_t, "N", r_t+2, r_t+41, ["all", "any_n", "distance"], "all · any_n · distance")
+dv(ws_t, "W", r_t+2, r_t+41, ["warn", "block"], "warn · block")
+dv(ws_t, "AA", r_t+2, r_t+41, ["ifr", "vfr", "any"], "ifr · vfr · any")
 
 # ── Leg ──────────────────────────────────────────────────────────────────────
 leg_headers = [
  "tour_slug", "leg_no", "rotation_code", "seq_in_rotation", "title",
- "dep_icao", "arr_icao", "alternate_icao", "prescribed_route",
- "window_from", "window_to", "points", "aircraft", "flight_rules",
- "min_flight_time_min", "max_flight_time_min", "manoeuvres", "notes",
+ "dep_icao", "arr_icao", "prescribed_route",
+ "window_from", "window_to", "points", "aircraft", "manoeuvres", "notes",
 ]
-leg_widths = [18, 8, 15, 15, 30, 10, 10, 14, 46, 12, 12, 8, 22, 12, 18, 18, 26, 40]
+leg_widths = [18, 8, 15, 15, 30, 10, 10, 46, 12, 12, 8, 22, 26, 40]
 leg_example = [
  "dangerous-2027", 1, "", "", "Gennaio — Courchevel",
- "LIME", "LFLJ", "LFLB", "", "2027-01-01", "2027-01-31", 10, "DH8D,C208", "ifr",
- "", "", "TGL", "avvicinamento a vista obbligatorio",
+ "LIME", "LFLJ", "", "2027-01-01", "2027-01-31", 10, "DH8D,C208",
+ "TGL", "avvicinamento a vista obbligatorio",
 ]
 leg_notes = [
- "leg_no          progressivo dentro il tour, senza buchi. Con leg_order = sequential è anche l'ordine di volo.",
- "rotation_code   solo se il tour ha rotation_mode = on. Le leg con lo stesso codice formano una rotazione.",
- "seq_in_rotation ordine dentro la rotazione (1, 2, 3…).",
- "alternate_icao  se il regolamento del tour impone un alternato specifico. Vuoto = libero.",
+ "NON sono colonne, le calcola l importatore: la DISTANZA (GCD fra i due aeroporti) e la DURATA STIMATA,",
+ "che dipende dall aeromobile e si legge nell anteprima per ogni tipo ammesso.",
+ "L alternato non e una colonna della leg: e una regola del TOUR (required_alternate).",
+ "leg_no          progressivo dentro il tour, senza buchi. Con leg_order = sequential e anche l ordine di volo.",
+ "rotation_code   solo se il tour si vola per rotazioni. Le leg con lo stesso codice formano una rotazione.",
+ "seq_in_rotation ordine dentro la rotazione (1, 2, 3...).",
  "prescribed_route rotta obbligatoria come stringa di FPL. Vuoto = rotta libera.",
- "window_from / window_to  finestra in cui la leg è volabile. Vuote = tutto il periodo del tour.",
+ "window_from / window_to  finestra in cui la leg e volabile. Vuote = tutto il periodo del tour.",
  "points          sovrascrive points_per_leg del tour. Vuoto = eredita.",
  "aircraft        elenco di tipi ICAO ammessi su questa leg. Vuoto = eredita default_aircraft del tour.",
- "manoeuvres      codici separati da virgola delle manovre obbligatorie, definiti nel foglio Manovre (es. TGL, GO_AROUND, ILS_CIRCLE).",
- "distance_nm     NON è una colonna: la calcola l'importatore dalla GCD e la usa per stimare la durata.",
+ "manoeuvres      codici separati da virgola, definiti nel foglio Manovre (es. TGL).",
 ]
 ws_l, r_l = sheet("Leg", "Leg dei tour",
                   "Una riga per leg. tour_slug deve esistere nel foglio Tour. Non scrivere la distanza: la calcola l'importatore.",
                   leg_headers, leg_widths, leg_example, leg_notes)
-dv(ws_l, "N", r_l+2, r_l+41, ["ifr", "vfr", "any"], "ifr · vfr · any")
 
 # ── Rotazioni ────────────────────────────────────────────────────────────────
 rot_headers = ["tour_slug", "rotation_code", "name", "hub_icao", "same_day", "min_legs", "notes"]
@@ -206,22 +222,25 @@ ws_r, r_r = sheet("Rotazioni", "Rotazioni",
 dv(ws_r, "E", r_r+2, r_r+41, ["yes", "no"], "yes · no")
 
 # ── Manovre ──────────────────────────────────────────────────────────────────
-man_headers = ["code", "name", "description", "detection", "on_missing"]
-man_widths  = [16, 28, 60, 16, 14]
-man_example = ["TGL", "Touch and go", "Contatto con la pista e ripartenza senza fermarsi",
-               "auto+ack", "warn"]
+man_headers = ["code", "type", "name", "airport_icao", "runway", "approach_kind", "count", "severity"]
+man_widths  = [16, 18, 28, 14, 10, 16, 8, 12]
+man_example = ["TGL", "touch_and_go", "Touch and go", "", "", "", 1, "warning"]
 man_notes = [
- "Foglio FACOLTATIVO: definisce i codici usati nella colonna «manoeuvres» del foglio Leg.",
- "detection  auto = la rileva il validatore dalla traccia · ack = la dichiara il pilota nel PIREP · auto+ack = entrambe, e se non coincidono passa a mano al validatore",
- "on_missing warn = segnalazione · fail = leg rigettata · manual = decide il validatore",
- "Nota tecnica: con un campionamento del tracker di ~10 s un touch-and-go lascia 1-2 punti, quindi non può mai essere",
- "l'unico motivo di un fail: va sempre incrociato con il profilo verticale. Per questo il default di TGL è warn.",
+ "Foglio FACOLTATIVO: definisce i codici usati nella colonna manoeuvres del foglio Leg.",
+ "E una TABELLA DI TRADUZIONE: code e il nome breve che scrivi nelle leg, type e uno dei SEI tipi",
+ "che il sistema conosce: approach - go_around - touch_and_go - full_stop - low_pass - circuit.",
+ "approach_kind  ILS/RNAV/VOR: e DICHIARATO dal pilota, non verificabile dalla traccia.",
+ "severity   info = si annota - warning = segnalazione - fail = leg rigettata",
+ "Nota tecnica: con un campionamento del tracker di ~10 s un touch-and-go lascia 1-2 punti, quindi non",
+ "puo mai essere l unico motivo di un fail: va sempre incrociato con il profilo verticale.",
 ]
 ws_m, r_m = sheet("Manovre", "Manovre obbligatorie",
                   "Facoltativo. Le manovre che una leg può richiedere (TGL, riattaccata, ILS su pista specifica…).",
                   man_headers, man_widths, man_example, man_notes)
-dv(ws_m, "D", r_m+2, r_m+41, ["auto", "ack", "auto+ack"], "auto · ack · auto+ack")
-dv(ws_m, "E", r_m+2, r_m+41, ["warn", "fail", "manual"], "warn · fail · manual")
+dv(ws_m, "B", r_m+2, r_m+41,
+   ["approach", "go_around", "touch_and_go", "full_stop", "low_pass", "circuit"],
+   "uno dei sei tipi conosciuti")
+dv(ws_m, "H", r_m+2, r_m+41, ["info", "warning", "fail"], "info · warning · fail")
 
 # ── Regole ───────────────────────────────────────────────────────────────────
 reg_headers = ["scope", "tour_slug", "check_code", "enabled", "on_fail", "parameter", "value", "notes"]

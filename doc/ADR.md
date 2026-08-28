@@ -64,6 +64,7 @@
 | 047 | L'audit registra i cambiamenti, non gli accessi | accettata 28/08/2026 |
 | 048 | Il primo amministratore arriva dalla configurazione | accettata 28/08/2026, temporanea per costruzione |
 | 049 | IVAO è la fonte degli aeroporti, OurAirports il paracadute | accettata 28/08/2026, rovescia §8; rettificata in giornata |
+| 050 | Il modello XLSX parla la lingua dello schema | accettata 28/08/2026 |
 
 ---
 
@@ -1477,6 +1478,64 @@ che è un dato di IVAO: le due fonti si aiutano a vicenda. Dove la variazione
 manca, la prua resta nulla — meglio nessun numero che un numero che significa
 un'altra cosa. Lo schema guadagna sei colonne su `airport_cache` e due su
 `runway_cache`, con due script in `db/evoluzioni/`.
+
+## ADR-050 — Il modello XLSX parla la lingua dello schema
+
+**Contesto.** Il modello di authoring (`authoring/Stagione_2027_modello.xlsx`) è
+stato scritto **prima** che lo schema si stabilizzasse. Mettendoli a confronto
+riga per riga, prima di scrivere l'importatore, sono emerse sei divergenze di
+vocabolario e quattro campi senza una casa. Un importatore che traduce fra due
+vocabolari che nessuno ha conciliato è il posto perfetto in cui nascondere
+errori: `count` che diventa `any_n` funziona finché qualcuno non legge il foglio
+e crede che esista anche `points`.
+
+**Decisione.** **Vince lo schema** (ADR-016), e il modello si rigenera per
+parlare la sua lingua. Le quattro questioni aperte si chiudono così:
+
+1. **Il completamento a punti non esiste.** Un tour si completa con tutte le leg
+   (`all`), con un numero di leg (`any_n`) o a **miglia** (`distance`). Il foglio
+   offriva anche `points`: era un'idea mai decisa, e resta fuori.
+2. **L'alternato è una regola del tour, non un dato della leg.** La colonna
+   `alternate_icao` sparisce dal foglio Leg; al suo posto c'è
+   `required_alternate` sul tour, che accende il controllo **GR12** («almeno un
+   alternato reale; `ZZZZ` non accettato»). Il regolamento e il check esistono
+   già: non serviva una colonna.
+3. **Distanza e durata non si scrivono: si calcolano.** Via `min_flight_time_min`
+   e `max_flight_time_min` dal foglio Leg. La distanza è la GCD fra i due
+   aeroporti, la durata è `taxi + salita/discesa + GCD/TAS + taxi` per ogni
+   aeromobile ammesso (§7.1.2): chiederle a chi compila è chiedergli di
+   sbagliare, e sono già dichiarate come calcolate per `distance_nm`.
+4. **Il foglio Manovre è una tabella di traduzione**, non un vocabolario
+   parallelo: `code` è il nome breve che il tour manager scrive nelle leg,
+   `type` è **uno dei sei** che il database ammette. Sparisce `detection`, che
+   nello schema non ha mai avuto un posto.
+
+Escono dal foglio Stagione anche i parametri che non sono della stagione: il
+tetto giornaliero di divisione e il confine del giorno sono **configurazione di
+divisione**; scadenza del report e tolleranza dopo un reject sono **colonne del
+tour**, ed è lì che si scrivono.
+
+**Una convenzione del formato:** una riga il cui primo campo comincia con `#` è
+un commento. Marca la riga di esempio e le note in fondo ai fogli, che prima
+l'importatore avrebbe letto come tour da creare — verificato: senza il
+marcatore, il modello vuoto produceva ventiquattro tour fatti di note.
+
+**Perché.** Il vocabolario dello schema non è più bello: è **l'unico che il
+server sa far rispettare**. Ogni valore che il foglio ammette e il database no è
+un errore che si scopre in fondo all'importazione, quando il tour manager ha già
+compilato trecento righe.
+
+**Cosa la rimetterebbe in discussione.** Un vincolo di durata *voluto* — «questa
+leg non può durare meno di quaranta minuti» — che oggi non esiste: diventerebbe
+una `leg_rule` con il suo template, non una colonna. Va detto che si
+sovrapporrebbe al controllo sul sim rate, che quel problema lo prende più
+direttamente (VERIFICHE E6).
+
+**Conseguenze.** Il modello 2027 è rigenerato. Chi avesse già compilato la
+versione precedente trova quattro colonne rinominate (`leg_chaining: free` →
+`unlinked`, `completion_mode: count` → `any_n`, `rotation_mode`/`rotation_partial`
+→ `rotation_order`/`rotation_atomicity`) e tre sparite. Nessuno l'ha ancora
+compilata: è il momento giusto per farlo.
 
 ---
 
