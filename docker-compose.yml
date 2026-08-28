@@ -1,0 +1,36 @@
+# Database di sviluppo locale.
+#
+# Stessa minor version del Plesk della divisione (MariaDB 11.4), perché è lì che
+# vivono SKIP LOCKED, le colonne generate STORED e json_valid su cui poggia lo
+# schema. Il database `toursystem` viene creato al primo avvio eseguendo
+# db/schema.sql: per ricaricarlo da zero, `docker compose down -v && up -d`.
+#
+# Porta 3307 sull'host per non collidere con un MariaDB/MySQL già installato.
+
+services:
+  db:
+    image: mariadb:11.4
+    container_name: toursystem-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: dev
+      MARIADB_DATABASE: toursystem
+      MARIADB_USER: tours
+      MARIADB_PASSWORD: dev
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-strict-mode=ON
+    ports:
+      - "3307:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

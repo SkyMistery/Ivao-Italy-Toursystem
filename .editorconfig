@@ -31,3 +31,8 @@ dotnet_diagnostic.CA1310.severity = warning
 
 # xUnit e i test: niente ConfigureAwait obbligatorio in un'app ASP.NET Core.
 dotnet_diagnostic.CA2007.severity = none
+
+# Nei test il nome del metodo è la frase che descrive il caso: gli underscore
+# servono a leggerla, e il naming pubblico non ha destinatari esterni.
+[tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none

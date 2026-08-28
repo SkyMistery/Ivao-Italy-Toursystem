@@ -59,6 +59,7 @@
 | 042 | Una leg può essere volata in più tratte (diversion) | accettata 28/08/2026, provata su MariaDB |
 | 043 | Pilot Life: pool di leg e rotazioni generate | **accettata e rinviata a F8**; il pool si autoriza già |
 | 044 | I regolamenti pubblicati sono oggetti, non pagine | accettata 28/08/2026, provata su MariaDB |
+| 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026, provata sul campo |
 
 ---
 
@@ -1240,6 +1241,39 @@ codice.
 precedente, che le assegnava ai Tour Manager: una soglia è ciò che separa chi
 prende un award da chi non lo prende, e sta al livello che risponde della politica
 della divisione, non a chi scrive i tour.
+
+## ADR-045 — Lo stack EF resta su EF Core 9 finché Pomelo non sale
+
+**Contesto.** ARCHITETTURA §9.1 dava per scontato «EF Core 10 +
+`Pomelo.EntityFrameworkCore.MySql`». Al primo giorno di codifica il pacchetto
+non esiste: l'ultima versione di Pomelo è **9.0.0**, per EF Core 9, mentre EF
+Core è a 10.0.11. Un provider EF deve seguire la major del runtime EF: Pomelo 9
+su EF Core 10 non si carica. Le alternative erano il provider di Oracle
+(`MySql.EntityFrameworkCore` 10.0.9, allineato a EF Core 10) e il rinunciare a
+EF Core.
+
+**Decisione.** L'applicazione resta su **.NET 10**; lo **stack EF si pinna a
+9.0.x** con **Pomelo 9.0.0**. Le versioni stanno in un unico posto,
+`Directory.Packages.props`, con il commento che dice perché. Si sale a EF Core 10
+quando Pomelo pubblica la major corrispondente — è un cambio di tre numeri.
+
+**Perché.** Il provider di Oracle non dichiara MariaDB fra i database
+supportati, e questo schema poggia su tre cose che MariaDB fa a modo suo:
+colonne generate STORED usate per le unicità parziali, `CHECK (json_valid(...))`
+al posto del tipo JSON nativo, e `SKIP LOCKED` per la coda. Scambiare il
+provider che conosce MariaDB con uno che conosce MySQL, per allinearsi a un
+numero di versione, è pagare in rischio ciò che si guadagna in estetica. EF Core
+9 gira sul runtime .NET 10 senza accorgimenti — **provato, non supposto**: i due
+test di `SchemaContractTests` girano su MariaDB 11.4 vera.
+
+**Cosa la rimetterebbe in discussione.** L'uscita di Pomelo 10 (si sale), o una
+feature di EF Core 10 che serva davvero prima di allora — oggi non se ne vede
+nessuna, perché non usiamo migrazioni (ADR-016) e il modello è mappato a mano.
+
+**Conseguenze.** Nessuna sull'architettura. Va tenuta d'occhio la data di fine
+supporto di EF Core 9 (maggio 2026 per .NET 9 STS): se Pomelo 10 tardasse oltre,
+la scelta diventa fra restare su un EF fuori supporto e cambiare provider — e a
+quel punto la si riapre con i numeri in mano.
 
 ---
 
