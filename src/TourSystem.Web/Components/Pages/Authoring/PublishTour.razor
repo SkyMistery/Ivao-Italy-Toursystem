@@ -1,0 +1,271 @@
+@page "/staff/tours/{Slug}/publish"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = TourSystemRoles.TourManager)]
+
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
+@using TourSystem.Application.Authoring
+@using TourSystem.Application.Authorization
+@using TourSystem.Application.Localization
+@using TourSystem.Domain.Entities.Authoring
+@using TourSystem.Infrastructure.Authoring
+@using TourSystem.Infrastructure.Persistence
+
+@inject IStringLocalizer<UiText> T
+@inject IServiceScopeFactory Scopes
+@inject DivisionOptions Division
+
+<PageTitle>@T["Publish_Title", Slug]</PageTitle>
+
+<h1>@T["Publish_Title", Slug]</h1>
+<p class="lede"><a href="/staff/tours/@Slug">@T["Leg_BackToTour", Slug]</a></p>
+
+@if (_report is null)
+{
+    <p role="status">@T["Import_Working"]</p>
+}
+else
+{
+    <p><strong>@T["Publish_Status", _report.Status]</strong></p>
+
+    @* ─── I testi: senza l'inglese non si va da nessuna parte ─────────────── *@
+    <h2>@T["Publish_Texts"]</h2>
+    <p class="hint">@T["Publish_TextsHelp"]</p>
+
+    @foreach (var lingua in _lingue)
+    {
+        var testo = _testi.FirstOrDefault(t => t.Lang == lingua)
+                    ?? new TourText(lingua, null, null, null);
+
+        <fieldset>
+            <legend>
+                @lingua
+                @if (lingua == SupportedLanguages.Fallback)
+                {
+                    <text> — @T["Publish_Mandatory"]</text>
+                }
+            </legend>
+
+            <div class="field">
+                <label>@T["Publish_Subtitle"]</label>
+                <input type="text" value="@testo.Subtitle"
+                       @onchange="e => Aggiorna(lingua, sottotitolo: e.Value?.ToString())" />
+            </div>
+            <div class="field">
+                <label>@T["Publish_Description"]</label>
+                <textarea rows="4"
+                          @onchange="e => Aggiorna(lingua, descrizione: e.Value?.ToString())">@testo.DescriptionHtml</textarea>
+            </div>
+            <div class="field">
+                <label>@T["Publish_Rules"]</label>
+                <textarea rows="4"
+                          @onchange="e => Aggiorna(lingua, regolamento: e.Value?.ToString())">@testo.RulesHtml</textarea>
+            </div>
+
+            <button type="button" disabled="@_busy" @onclick="() => SalvaTestoAsync(lingua)">
+                @T["Publish_SaveText", lingua]
+            </button>
+        </fieldset>
+    }
+
+    @* ─── I parametri scostati: §11bis regola 8 ───────────────────────────── *@
+    @if (_report.Deviations.Count > 0)
+    {
+        <h2>@T["Publish_Deviations"]</h2>
+        <p class="warning-box">@T["Publish_DeviationsHelp"]</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>@T["Publish_Parameter"]</th>
+                    <th>@T["Publish_DivisionDefault"]</th>
+                    <th>@T["Publish_TourValue"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in _report.Deviations)
+                {
+                    <tr class="update">
+                        <td>@d.Parameter</td>
+                        <td>@d.DivisionDefault</td>
+                        <td>@d.TourValue</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @* ─── I controlli ─────────────────────────────────────────────────────── *@
+    <h2>@T["Publish_Checks"]</h2>
+
+    @if (_report.Checks.Count == 0)
+    {
+        <p class="saved">@T["Publish_AllGood"]</p>
+    }
+    else
+    {
+        <table>
+            <tbody>
+                @foreach (var check in _report.Checks)
+                {
+                    <tr class="@(check.Severity == PublicationSeverity.Blocking ? "error" : "warning")">
+                        <td>@(check.Severity == PublicationSeverity.Blocking
+                                ? T["Publish_Blocking"] : T["Publish_Warning"])</td>
+                        <td>@check.Message</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (_problems.Count > 0)
+    {
+        <ul class="problems">
+            @foreach (var p in _problems)
+            {
+                <li>@p</li>
+            }
+        </ul>
+    }
+
+    <h2>@T["Publish_Actions"]</h2>
+    <fieldset disabled="@_busy">
+        @if (_report.Status == TourStatuses.Draft)
+        {
+            <button type="button" @onclick="RevisioneAsync">@T["Publish_SubmitReview"]</button>
+        }
+
+        @if (_report.Status is TourStatuses.Review or TourStatuses.Scheduled)
+        {
+            <button type="button" @onclick="BozzaAsync">@T["Publish_BackToDraft"]</button>
+        }
+
+        @if (_report.Status is TourStatuses.Draft or TourStatuses.Review or TourStatuses.Scheduled)
+        {
+            <div class="field">
+                <label for="quando">@T["Publish_ScheduleFor"]</label>
+                <input id="quando" type="datetime-local" @bind="_quando" />
+                <p class="hint">@T["Publish_ScheduleHelp"]</p>
+            </div>
+
+            <button type="button" disabled="@(!_report.CanPublish)" @onclick="PubblicaAsync">
+                @(_quando is null ? T["Publish_Now"] : T["Publish_Schedule"])
+            </button>
+
+            @if (!_report.CanPublish)
+            {
+                <p class="blocked">@T["Publish_CannotYet"]</p>
+            }
+        }
+    </fieldset>
+}
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private int _tourId;
+    private PublicationReport? _report;
+    private List<TourText> _testi = [];
+    private List<string> _lingue = [];
+    private IReadOnlyList<string> _problems = [];
+    private DateTime? _quando;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _lingue = [.. SupportedLanguages.Normalise(Division.Languages)];
+        await RicaricaAsync();
+    }
+
+    private async Task RicaricaAsync()
+    {
+        // Uno scope per operazione: il DbContext non deve vivere quanto il circuito.
+        await using var scope = Scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TourSystemDbContext>();
+
+        var tour = await db.Tours.SingleOrDefaultAsync(t => t.Slug == Slug);
+        if (tour is null)
+        {
+            return;
+        }
+
+        _tourId = tour.Id;
+
+        _report = await scope.ServiceProvider
+            .GetRequiredService<TourPublicationChecker>()
+            .CheckAsync(_tourId, CancellationToken.None);
+
+        _testi = await scope.ServiceProvider
+            .GetRequiredService<TourTextEditor>()
+            .LoadAsync(_tourId, CancellationToken.None);
+    }
+
+    private void Aggiorna(
+        string lingua, string? sottotitolo = null, string? descrizione = null, string? regolamento = null)
+    {
+        var esistente = _testi.FirstOrDefault(t => t.Lang == lingua)
+                        ?? new TourText(lingua, null, null, null);
+
+        var aggiornato = esistente with
+        {
+            Subtitle = sottotitolo ?? esistente.Subtitle,
+            DescriptionHtml = descrizione ?? esistente.DescriptionHtml,
+            RulesHtml = regolamento ?? esistente.RulesHtml,
+        };
+
+        _testi.RemoveAll(t => t.Lang == lingua);
+        _testi.Add(aggiornato);
+    }
+
+    private async Task SalvaTestoAsync(string lingua)
+    {
+        var testo = _testi.FirstOrDefault(t => t.Lang == lingua);
+        if (testo is null)
+        {
+            return;
+        }
+
+        await Esegui(async scope =>
+        {
+            await scope.ServiceProvider
+                .GetRequiredService<TourTextEditor>()
+                .SaveAsync(_tourId, testo, CancellationToken.None);
+
+            return new PublishOutcome(true, "", []);
+        });
+    }
+
+    private Task RevisioneAsync() => Esegui(scope =>
+        scope.ServiceProvider.GetRequiredService<TourPublisher>()
+            .SubmitForReviewAsync(_tourId, CancellationToken.None));
+
+    private Task BozzaAsync() => Esegui(scope =>
+        scope.ServiceProvider.GetRequiredService<TourPublisher>()
+            .BackToDraftAsync(_tourId, CancellationToken.None));
+
+    private Task PubblicaAsync() => Esegui(scope =>
+        scope.ServiceProvider.GetRequiredService<TourPublisher>()
+            .PublishAsync(_tourId, _quando?.ToUniversalTime(), CancellationToken.None));
+
+    private async Task Esegui(Func<AsyncServiceScope, Task<PublishOutcome>> azione)
+    {
+        _busy = true;
+        _problems = [];
+
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            var esito = await azione(scope);
+
+            if (!esito.Done)
+            {
+                _problems = esito.Problems;
+            }
+        }
+        finally
+        {
+            _busy = false;
+            await RicaricaAsync();
+        }
+    }
+}

@@ -288,4 +288,85 @@
   <data name="Clone_Result" xml:space="preserve">
     <value>{0} tours cloned, {1} left alone because they were already there, {2} legs copied, {3} retired legs left behind.</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Publish · {0}</value>
+  </data>
+  <data name="Publish_Status" xml:space="preserve">
+    <value>Current status: {0}</value>
+  </data>
+  <data name="Publish_Texts" xml:space="preserve">
+    <value>Texts</value>
+  </data>
+  <data name="Publish_TextsHelp" xml:space="preserve">
+    <value>English is not optional: it is the fallback of every content, and a tour without it cannot be published.</value>
+  </data>
+  <data name="Publish_Mandatory" xml:space="preserve">
+    <value>mandatory</value>
+  </data>
+  <data name="Publish_Subtitle" xml:space="preserve">
+    <value>Subtitle</value>
+  </data>
+  <data name="Publish_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Publish_Rules" xml:space="preserve">
+    <value>Tour rules</value>
+  </data>
+  <data name="Publish_SaveText" xml:space="preserve">
+    <value>Save {0}</value>
+  </data>
+  <data name="Publish_Deviations" xml:space="preserve">
+    <value>What this tour changes from the division default</value>
+  </data>
+  <data name="Publish_DeviationsHelp" xml:space="preserve">
+    <value>No machine can check this one. If your tour changes a rule, that change must be written in the tour's own rules — otherwise it is an advantage known only to whoever noticed it.</value>
+  </data>
+  <data name="Publish_Parameter" xml:space="preserve">
+    <value>parameter</value>
+  </data>
+  <data name="Publish_DivisionDefault" xml:space="preserve">
+    <value>division</value>
+  </data>
+  <data name="Publish_TourValue" xml:space="preserve">
+    <value>this tour</value>
+  </data>
+  <data name="Publish_Checks" xml:space="preserve">
+    <value>Checks</value>
+  </data>
+  <data name="Publish_AllGood" xml:space="preserve">
+    <value>Everything checks out.</value>
+  </data>
+  <data name="Publish_Blocking" xml:space="preserve">
+    <value>blocking</value>
+  </data>
+  <data name="Publish_Warning" xml:space="preserve">
+    <value>warning</value>
+  </data>
+  <data name="Publish_Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Publish_SubmitReview" xml:space="preserve">
+    <value>Send to review</value>
+  </data>
+  <data name="Publish_BackToDraft" xml:space="preserve">
+    <value>Back to draft</value>
+  </data>
+  <data name="Publish_ScheduleFor" xml:space="preserve">
+    <value>Publish at</value>
+  </data>
+  <data name="Publish_ScheduleHelp" xml:space="preserve">
+    <value>Leave empty to publish now.</value>
+  </data>
+  <data name="Publish_Now" xml:space="preserve">
+    <value>Publish now</value>
+  </data>
+  <data name="Publish_Schedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="Publish_CannotYet" xml:space="preserve">
+    <value>The blocking checks have to be cleared first.</value>
+  </data>
+  <data name="Nav_Publish" xml:space="preserve">
+    <value>publish</value>
+  </data>
 </root>

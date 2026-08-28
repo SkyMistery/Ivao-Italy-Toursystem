@@ -288,4 +288,85 @@
   <data name="Clone_Result" xml:space="preserve">
     <value>{0} tour clonati, {1} lasciati com'erano perché già presenti, {2} leg copiate, {3} leg ritirate lasciate indietro.</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Pubblica · {0}</value>
+  </data>
+  <data name="Publish_Status" xml:space="preserve">
+    <value>Stato attuale: {0}</value>
+  </data>
+  <data name="Publish_Texts" xml:space="preserve">
+    <value>Testi</value>
+  </data>
+  <data name="Publish_TextsHelp" xml:space="preserve">
+    <value>L'inglese non è facoltativo: è il fallback di ogni contenuto, e un tour senza non si pubblica.</value>
+  </data>
+  <data name="Publish_Mandatory" xml:space="preserve">
+    <value>obbligatorio</value>
+  </data>
+  <data name="Publish_Subtitle" xml:space="preserve">
+    <value>Sottotitolo</value>
+  </data>
+  <data name="Publish_Description" xml:space="preserve">
+    <value>Descrizione</value>
+  </data>
+  <data name="Publish_Rules" xml:space="preserve">
+    <value>Regolamento del tour</value>
+  </data>
+  <data name="Publish_SaveText" xml:space="preserve">
+    <value>Salva {0}</value>
+  </data>
+  <data name="Publish_Deviations" xml:space="preserve">
+    <value>Quello che questo tour cambia rispetto al default di divisione</value>
+  </data>
+  <data name="Publish_DeviationsHelp" xml:space="preserve">
+    <value>Questa nessuna macchina può verificarla. Se il tuo tour cambia una regola, quel cambiamento va scritto nel regolamento del tour — altrimenti è un vantaggio che conosce solo chi se ne accorge.</value>
+  </data>
+  <data name="Publish_Parameter" xml:space="preserve">
+    <value>parametro</value>
+  </data>
+  <data name="Publish_DivisionDefault" xml:space="preserve">
+    <value>divisione</value>
+  </data>
+  <data name="Publish_TourValue" xml:space="preserve">
+    <value>questo tour</value>
+  </data>
+  <data name="Publish_Checks" xml:space="preserve">
+    <value>Controlli</value>
+  </data>
+  <data name="Publish_AllGood" xml:space="preserve">
+    <value>Va tutto bene.</value>
+  </data>
+  <data name="Publish_Blocking" xml:space="preserve">
+    <value>blocca</value>
+  </data>
+  <data name="Publish_Warning" xml:space="preserve">
+    <value>avviso</value>
+  </data>
+  <data name="Publish_Actions" xml:space="preserve">
+    <value>Azioni</value>
+  </data>
+  <data name="Publish_SubmitReview" xml:space="preserve">
+    <value>Manda in revisione</value>
+  </data>
+  <data name="Publish_BackToDraft" xml:space="preserve">
+    <value>Torna in bozza</value>
+  </data>
+  <data name="Publish_ScheduleFor" xml:space="preserve">
+    <value>Pubblica il</value>
+  </data>
+  <data name="Publish_ScheduleHelp" xml:space="preserve">
+    <value>Lascia vuoto per pubblicare adesso.</value>
+  </data>
+  <data name="Publish_Now" xml:space="preserve">
+    <value>Pubblica adesso</value>
+  </data>
+  <data name="Publish_Schedule" xml:space="preserve">
+    <value>Programma</value>
+  </data>
+  <data name="Publish_CannotYet" xml:space="preserve">
+    <value>Prima vanno risolti i controlli che bloccano.</value>
+  </data>
+  <data name="Nav_Publish" xml:space="preserve">
+    <value>pubblica</value>
+  </data>
 </root>

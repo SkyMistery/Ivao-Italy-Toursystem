@@ -63,6 +63,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<SeasonPlanInterpreter>();
         services.AddScoped<LegEditor>();
         services.AddScoped<SeasonCloner>();
+        services.AddScoped<TourPublicationChecker>();
+        services.AddScoped<TourPublisher>();
+        services.AddScoped<TourTextEditor>();
         services.AddScoped<IAirportLookup, AirportCacheLookup>();
 
         services.AddHttpClient<OurAirportsComplement>(client =>
