@@ -35,4 +35,13 @@ public sealed class IvaoAuthenticationOptions
     /// serve a sapere chi è l'utente — il resto si aggiunge quando serve davvero.
     /// </summary>
     public IList<string> Scopes { get; init; } = ["openid", "profile", "email"];
+
+    /// <summary>
+    /// Validazione del nonce OIDC. Spenta di default perché l'issuer IVAO non lo
+    /// trasporta: il codice di autorizzazione è un JWT autoconsistente che porta
+    /// <c>sub</c>, <c>aud</c>, <c>scope</c>, <c>redirectUrl</c> e <c>pkce</c>, e
+    /// nessun nonce (ADR-046). Resta un interruttore perché il giorno in cui IVAO
+    /// lo trasportasse, riaccenderlo è una riga di configurazione.
+    /// </summary>
+    public bool RequireNonce { get; set; }
 }

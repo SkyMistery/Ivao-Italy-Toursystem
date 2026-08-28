@@ -60,6 +60,7 @@
 | 043 | Pilot Life: pool di leg e rotazioni generate | **accettata e rinviata a F8**; il pool si autoriza già |
 | 044 | I regolamenti pubblicati sono oggetti, non pagine | accettata 28/08/2026, provata su MariaDB |
 | 045 | Lo stack EF resta su EF Core 9 finché Pomelo non sale | accettata 28/08/2026, provata sul campo |
+| 046 | Il nonce OIDC si spegne, PKCE resta | accettata 28/08/2026, imposta dall'issuer |
 
 ---
 
@@ -1274,6 +1275,42 @@ nessuna, perché non usiamo migrazioni (ADR-016) e il modello è mappato a mano.
 supporto di EF Core 9 (maggio 2026 per .NET 9 STS): se Pomelo 10 tardasse oltre,
 la scelta diventa fra restare su un EF fuori supporto e cambiare provider — e a
 quel punto la si riapre con i numeri in mano.
+
+## ADR-046 — Il nonce OIDC si spegne, PKCE resta
+
+**Contesto.** Al primo login vero contro `sso.ivao.aero` la validazione fallisce
+con `IDX21323`: il nonce che l'id_token riporta non è quello che abbiamo mandato.
+Il motivo si legge nel codice di autorizzazione, che IVAO emette come **JWT
+autoconsistente**: porta `sub`, `aud`, `type`, `scope`, `redirectUrl`, `pkce` e
+`jti` — e **nessun nonce**. Il valore non sopravvive al passaggio, quindi nessun
+cookie potrà mai combaciare.
+
+**Decisione.** `RequireNonce = false`, e di conseguenza il nonce non viene
+nemmeno più inviato. **PKCE con S256 resta obbligatorio**, e con lui il
+parametro `state` correlato al cookie. La scelta è una voce di configurazione,
+`Ivao:RequireNonce`, non una costante nel codice: il giorno in cui IVAO
+trasportasse il nonce, si riaccende senza ricompilare.
+
+**Perché.** Il nonce difende da una cosa precisa: che un id_token ottenuto
+altrove venga riusato su una sessione diversa. Nel flusso *authorization code*
+con PKCE quella difesa è ridondante, perché l'id_token non passa mai dal
+browser: lo riceviamo noi dal token endpoint, in una risposta legata al
+`code_verifier` che solo questo server conosce. Il codice, per giunta, è
+monouso, dura cinque minuti, è vincolato al `redirect_uri` e ha un `jti`. La
+scelta è fra spegnere una difesa ridondante o non avere il login: la seconda non
+è un'opzione, e fingere che il nonce funzioni sarebbe peggio di entrambe.
+
+**Cosa la rimetterebbe in discussione.** Che IVAO trasporti il nonce nel codice
+(si riaccende), o che il flusso cambi in uno dove l'id_token attraversa il
+browser — implicit o hybrid. In quel caso il nonce torna obbligatorio, ma quel
+flusso non lo useremo.
+
+**Conseguenze.** Nessuna sull'architettura. La `response_mode` è dichiarata
+`query`, perché è ciò che l'issuer fa comunque a prescindere da cosa gli si
+chieda: chiedere `form_post` e riceversi una query è una bugia in più nel
+codice. Va detto nella documentazione di deployment che il login IVAO non usa
+il nonce e perché — chi eredita il sistema, o chi lo forka, non deve dedurlo da
+una riga di configurazione.
 
 ---
 

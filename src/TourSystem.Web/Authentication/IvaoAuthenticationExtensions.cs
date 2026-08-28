@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -5,7 +6,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace TourSystem.Web.Authentication;
 
-public static class IvaoAuthenticationExtensions
+public static partial class IvaoAuthenticationExtensions
 {
     public const string Scheme = "ivao";
 
@@ -54,7 +55,16 @@ public static class IvaoAuthenticationExtensions
                 options.SignedOutCallbackPath = ivao.SignedOutCallbackPath;
 
                 options.ResponseType = OpenIdConnectResponseType.Code;
+
+                // L'issuer risponde comunque in query, qualunque cosa gli si chieda:
+                // tanto vale dichiararlo, invece di chiedere form_post e ricevere altro.
+                options.ResponseMode = OpenIdConnectResponseMode.Query;
+
+                // PKCE è l'unica prova che lega la richiesta alla risposta, visto che
+                // il nonce non sopravvive al giro (ADR-046). Deve restare acceso.
                 options.UsePkce = true;                       // S256: l'issuer lo dichiara
+                options.ProtocolValidator.RequireNonce = ivao.RequireNonce;
+
                 options.SaveTokens = true;
                 options.GetClaimsFromUserInfoEndpoint = true;
 
@@ -69,6 +79,29 @@ public static class IvaoAuthenticationExtensions
                 {
                     options.Scope.Add(scope);
                 }
+
+                options.Events.OnTokenValidated = context =>
+                {
+                    // Serve a sapere che cosa IVAO ci dà davvero: i nomi dei claim
+                    // (mai i valori, che sono dati personali) e se un nonce torni
+                    // indietro pur non avendolo mandato noi — è ciò che conferma
+                    // ADR-046. Da togliere quando la derivazione dei ruoli è viva.
+                    var logger = context.HttpContext.RequestServices
+                        .GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("Ivao.Login");
+
+                    if (logger.IsEnabled(LogLevel.Information))
+                    {
+                        var claimTypes = string.Join(", ",
+                            context.Principal?.Claims.Select(c => c.Type).Distinct() ?? []);
+                        var nonceInToken = (context.SecurityToken as JwtSecurityToken)?
+                            .Payload.ContainsKey("nonce") ?? false;
+
+                        LogLoginSucceeded(logger, claimTypes, nonceInToken);
+                    }
+
+                    return Task.CompletedTask;
+                };
             });
 
         services.AddAuthorization();
@@ -76,4 +109,9 @@ public static class IvaoAuthenticationExtensions
 
         return services;
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Login IVAO riuscito. Claim ricevuti: {ClaimTypes}. Nonce nell'id_token: {NonceInToken}")]
+    private static partial void LogLoginSucceeded(ILogger logger, string claimTypes, bool nonceInToken);
 }
