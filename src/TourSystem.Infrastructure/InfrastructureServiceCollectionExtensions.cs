@@ -34,6 +34,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<BootstrapAdminReconciler>();
         services.AddScoped<ILoginProvisioner, LoginProvisioner>();
+        services.AddScoped<IUserPreferences, UserPreferences>();
 
         // Fuori da una richiesta HTTP ad agire è il sistema. Il Web sostituisce
         // questa registrazione con una che legge l'utente e l'IP dalla richiesta.

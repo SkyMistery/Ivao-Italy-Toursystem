@@ -54,12 +54,12 @@ public sealed class LoginProvisionerTests
         await using var tx = await db.Database.BeginTransactionAsync();
         var divisionId = await SeedDivisionAsync(db);
 
-        var ruoli = await provisioner.ProvisionAsync(
+        var esito = await provisioner.ProvisionAsync(
             new LoginIdentity(Vid, "Mario", "Rossi", "m@example.org", "ZZ", ["ZZ-FOA3"]),
             Ct);
 
-        Assert.Contains(TourSystemRoles.TourManager, ruoli);
-        Assert.Contains(TourSystemRoles.Validator, ruoli);   // implicito, non una riga
+        Assert.Contains(TourSystemRoles.TourManager, esito.Roles);
+        Assert.Contains(TourSystemRoles.Validator, esito.Roles);   // implicito, non una riga
 
         var righe = await db.UserRoles
             .Where(r => r.Vid == Vid && r.RevokedAt == null).ToListAsync(Ct);
@@ -105,12 +105,12 @@ public sealed class LoginProvisionerTests
         await db.SaveChangesAsync(Ct);
 
         // Secondo login: non è più nel FOD.
-        var ruoli = await provisioner.ProvisionAsync(
+        var esito = await provisioner.ProvisionAsync(
             new LoginIdentity(Vid, "Mario", "Rossi", null, "ZZ", ["ZZ-AOA1"]),
             Ct);
 
-        Assert.DoesNotContain(TourSystemRoles.TourManager, ruoli);
-        Assert.Contains(TourSystemRoles.Validator, ruoli);
+        Assert.DoesNotContain(TourSystemRoles.TourManager, esito.Roles);
+        Assert.Contains(TourSystemRoles.Validator, esito.Roles);
 
         var attivi = await db.UserRoles
             .Where(r => r.Vid == Vid && r.RevokedAt == null)
@@ -141,11 +141,11 @@ public sealed class LoginProvisionerTests
         await using var tx = await db.Database.BeginTransactionAsync();
         await SeedDivisionAsync(db);
 
-        var ruoli = await provisioner.ProvisionAsync(
+        var esito = await provisioner.ProvisionAsync(
             new LoginIdentity(Vid, "Hans", "Muller", null, "CH", ["CH-DIR"]),
             Ct);
 
-        Assert.Empty(ruoli);
+        Assert.Empty(esito.Roles);
         var utente = await db.Users.SingleAsync(u => u.Vid == Vid, Ct);
         Assert.Null(utente.DivisionId);
 

@@ -12,6 +12,12 @@ public sealed class DivisionOptions
     public string Name { get; set; } = "IVAO Italy";
     public string Timezone { get; set; } = "Europe/Rome";
 
+    /// <summary>
+    /// Le lingue dell'interfaccia dichiarate dalla divisione. L'inglese non serve
+    /// dichiararlo e non si può togliere: vedi <see cref="Localization.SupportedLanguages"/>.
+    /// </summary>
+    public IList<string> Languages { get; init; } = [];
+
     /// <summary>Le regole di §4.1, nell'ordine in cui vanno applicate.</summary>
     public IList<RoleMappingRule> RoleMapping { get; init; } = [];
 

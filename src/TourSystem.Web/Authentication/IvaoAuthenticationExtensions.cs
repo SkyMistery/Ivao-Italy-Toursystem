@@ -2,9 +2,11 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
+using TourSystem.Web.Localization;
 
 namespace TourSystem.Web.Authentication;
 
@@ -126,14 +128,40 @@ public static partial class IvaoAuthenticationExtensions
                     var provisioner = context.HttpContext.RequestServices
                         .GetRequiredService<ILoginProvisioner>();
 
-                    var roles = await provisioner
+                    var provisioned = await provisioner
                         .ProvisionAsync(identity, context.HttpContext.RequestAborted)
                         .ConfigureAwait(false);
+
+                    var roles = provisioned.Roles;
 
                     if (principal.Identity is ClaimsIdentity claimsIdentity)
                     {
                         claimsIdentity.AddClaims(
                             roles.Select(r => new Claim(ClaimTypes.Role, r)));
+
+                        claimsIdentity.AddClaim(new Claim(
+                            LocalizationExtensions.LanguageClaim, provisioned.PreferredLanguage));
+                    }
+
+                    // La lingua registrata sul pilota lo segue su un altro
+                    // computer — ma non sovrascrive una scelta appena fatta su
+                    // questo: chi stava leggendo in italiano non deve ritrovarsi
+                    // in inglese per il solo fatto di essere entrato.
+                    if (!context.HttpContext.Request.Cookies
+                            .ContainsKey(LocalizationExtensions.CultureCookieName))
+                    {
+                        context.HttpContext.Response.Cookies.Append(
+                            LocalizationExtensions.CultureCookieName,
+                            CookieRequestCultureProvider.MakeCookieValue(
+                                new RequestCulture(provisioned.PreferredLanguage)),
+                            new CookieOptions
+                            {
+                                HttpOnly = false,
+                                IsEssential = true,
+                                SameSite = SameSiteMode.Lax,
+                                Secure = true,
+                                Expires = DateTimeOffset.UtcNow.AddYears(1),
+                            });
                     }
 
                     var logger = context.HttpContext.RequestServices

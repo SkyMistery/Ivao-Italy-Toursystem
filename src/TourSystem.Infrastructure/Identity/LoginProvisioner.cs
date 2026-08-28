@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TourSystem.Application.Auditing;
 using TourSystem.Application.Authorization;
 using TourSystem.Application.Identity;
+using TourSystem.Application.Localization;
 using TourSystem.Domain.Entities;
 using TourSystem.Infrastructure.Persistence;
 
@@ -19,7 +20,7 @@ internal sealed class LoginProvisioner(
     IAuditLog audit,
     TimeProvider clock) : ILoginProvisioner
 {
-    public async Task<IReadOnlySet<string>> ProvisionAsync(
+    public async Task<ProvisionedUser> ProvisionAsync(
         LoginIdentity identity,
         CancellationToken cancellationToken)
     {
@@ -46,7 +47,7 @@ internal sealed class LoginProvisioner(
                     $"La divisione '{division.Code}' non esiste nel database. " +
                     "Va creata all'avvio: senza di lei nessun ruolo può essere assegnato.");
 
-            await UpsertUserAsync(identity, divisionRow, now, cancellationToken).ConfigureAwait(false);
+            var user = await UpsertUserAsync(identity, divisionRow, now, cancellationToken).ConfigureAwait(false);
             await SyncStaffPositionsAsync(identity, now, cancellationToken).ConfigureAwait(false);
 
             var derived = StaffPositionRoleMapper.Derive(identity.StaffPositions, division.RoleMapping);
@@ -67,7 +68,10 @@ internal sealed class LoginProvisioner(
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            return TourSystemRoles.Expand(active);
+            return new ProvisionedUser(
+                TourSystemRoles.Expand(active),
+                SupportedLanguages.Resolve(
+                    user.PreferredLang, SupportedLanguages.Normalise(division.Languages)));
         }
         catch
         {
@@ -133,7 +137,7 @@ internal sealed class LoginProvisioner(
         }
     }
 
-    private async Task UpsertUserAsync(
+    private async Task<AppUser> UpsertUserAsync(
         LoginIdentity identity, Division divisionRow, DateTime now, CancellationToken ct)
     {
         var user = await db.Users
@@ -157,6 +161,8 @@ internal sealed class LoginProvisioner(
         user.DivisionId = string.Equals(identity.DivisionCode, division.Code, StringComparison.OrdinalIgnoreCase)
             ? divisionRow.Id
             : null;
+
+        return user;
     }
 
     private async Task SyncStaffPositionsAsync(

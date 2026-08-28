@@ -1,29 +1,65 @@
 @page "/account"
-@using System.Security.Claims
+@using Microsoft.AspNetCore.Localization
+@using Microsoft.Extensions.Localization
+@using Microsoft.Extensions.Options
+@using TourSystem.Web.Localization
+@inject IStringLocalizer<UiText> T
+@inject IOptions<RequestLocalizationOptions> LocalizationOptions
 
-<PageTitle>Account</PageTitle>
+<PageTitle>@T["Account_Title"]</PageTitle>
 
-<h1>Account</h1>
+<h1>@T["Account_Title"]</h1>
 
 <AuthorizeView>
     <Authorized>
-        <p>Autenticato come <strong>@context.User.Identity?.Name</strong>.</p>
+        <p>@T["Account_SignedInAs", context.User.Identity?.Name ?? ""]</p>
         <table>
-            <thead><tr><th>claim</th><th>valore</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>@T["Account_ClaimName"]</th>
+                    <th>@T["Account_ClaimValue"]</th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var claim in context.User.Claims)
                 {
-                    <tr><td><code>@claim.Type</code></td><td>@claim.Value</td></tr>
+                    <tr>
+                        <td><code>@claim.Type</code></td>
+                        <td>@claim.Value</td>
+                    </tr>
                 }
             </tbody>
         </table>
         <form action="/logout" method="post">
             <AntiforgeryToken />
-            <button type="submit">Esci</button>
+            <button type="submit">@T["Account_SignOut"]</button>
         </form>
     </Authorized>
     <NotAuthorized>
-        <p>Non autenticato.</p>
-        <a href="/login?returnUrl=/account">Entra con il VID IVAO</a>
+        <p>@T["Account_NotSignedIn"]</p>
+        <a href="/login?returnUrl=/account">@T["Account_SignIn"]</a>
     </NotAuthorized>
 </AuthorizeView>
+
+<h2>@T["Language_Label"]</h2>
+
+<form action="/language" method="post">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="/account" />
+    <select name="culture" aria-label="@T["Language_Label"]">
+        @foreach (var culture in Supported)
+        {
+            <option value="@culture.Name" selected="@(culture.Name == Current)">
+                @culture.NativeName
+            </option>
+        }
+    </select>
+    <button type="submit">@T["Language_Change"]</button>
+</form>
+
+@code {
+    private IList<System.Globalization.CultureInfo> Supported =>
+        LocalizationOptions.Value.SupportedUICultures ?? [];
+
+    private string Current => System.Globalization.CultureInfo.CurrentUICulture.Name;
+}
