@@ -5,6 +5,7 @@
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.Extensions.Localization
 @using TourSystem.Application.Authorization
+@using TourSystem.Infrastructure.Authoring
 @using TourSystem.Infrastructure.Persistence
 
 @inject IStringLocalizer<UiText> T
@@ -49,12 +50,83 @@ else
     </table>
 }
 
+<h2>@T["Clone_Title"]</h2>
+<p class="lede">@T["Clone_Lede"]</p>
+
+<fieldset disabled="@_clonando">
+    <div class="row">
+        <div class="field">
+            <label for="da">@T["Clone_From"]</label>
+            <input id="da" type="number" @bind="_da" />
+        </div>
+        <div class="field">
+            <label for="a">@T["Clone_To"]</label>
+            <input id="a" type="number" @bind="_a" />
+        </div>
+    </div>
+    <button type="button" @onclick="ClonaAsync">@T["Clone_Do"]</button>
+</fieldset>
+
+@if (_esito is not null)
+{
+    <p class="saved">
+        @T["Clone_Result", _esito.ToursCloned, _esito.ToursSkipped,
+            _esito.LegsCloned, _esito.RetiredLegsLeftBehind]
+    </p>
+    @if (_esito.Notes.Count > 0)
+    {
+        <ul class="problems">
+            @foreach (var nota in _esito.Notes)
+            {
+                <li>@nota</li>
+            }
+        </ul>
+    }
+}
+else if (_erroreClonazione is not null)
+{
+    <p class="blocked">@_erroreClonazione</p>
+}
+
 @code {
     private sealed record Riga(short Anno, string Slug, string Nome, string Stato, int Leg);
 
+    private short _da = (short)(DateTime.UtcNow.Year);
+    private short _a = (short)(DateTime.UtcNow.Year + 1);
+    private bool _clonando;
+    private CloneResult? _esito;
+    private string? _erroreClonazione;
+
+    private async Task ClonaAsync()
+    {
+        _clonando = true;
+        _esito = null;
+        _erroreClonazione = null;
+
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            var cloner = scope.ServiceProvider.GetRequiredService<SeasonCloner>();
+
+            _esito = await cloner.CloneAsync(_da, _a, CancellationToken.None);
+            await CaricaAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            // Stagione inesistente, o clonata su se' stessa: si dice, non si esplode.
+            _erroreClonazione = ex.Message;
+        }
+        finally
+        {
+            _clonando = false;
+        }
+    }
+
     private List<Riga>? _righe;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync() => await CaricaAsync();
+
+    private async Task CaricaAsync()
     {
         // Uno scope per operazione: il DbContext non deve vivere quanto il circuito.
         await using var scope = Scopes.CreateAsyncScope();
