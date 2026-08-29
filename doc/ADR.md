@@ -67,6 +67,7 @@
 | 050 | Il modello XLSX parla la lingua dello schema | accettata 28/08/2026 |
 | 051 | L'importazione ha due modalità, e non cancella mai da sola | accettata 28/08/2026, completa la 028 |
 | ~~052~~ | Chi scrive un tour non lo approva → **unita alla 033**, stesso principio | ritirata 28/08/2026 |
+| 053 | «Da correggere» è un rifiuto dei **dati**, non del volo | accettata 29/08/2026, chiude B1 · **scade con**: una stagione sotto l'1% |
 
 ---
 
@@ -1081,23 +1082,12 @@ Più: una diversion **ha sempre un motivo** (`weather` · `technical` · `atc` �
 `airport_closed` · `other`), e un motivo senza diversion non passa — i due si
 implicano a vicenda in un CHECK di riga.
 
-**Conseguenze sulla validazione**, che sono la parte meno ovvia:
-
-- I check di volo (orari, disconnessioni, callsign, parcheggio, IFPS,
-  equipaggiamento) si applicano **per tratta**, non al PIREP. Il callsign può
-  cambiare fra le due, ed è realistico che cambi.
-- La **rotta prescritta** della leg non è più esigibile: la seconda tratta non ne
-  ha una, e la prima l'ha seguita solo fino al punto di deviazione. Su un PIREP
-  dirottato il check di rotta vale sulla prima tratta e degrada a informativo.
-- Le **regole di leg** (ADR-024) hanno ciascuna un comportamento dichiarato: vedi
-  qui sotto.
-- **Il tetto giornaliero non cambia**: è una leg, conta uno, comunque sia andata.
-  Il pilota che dirotta ha già pagato in tempo, non deve pagare due volte.
-- Un check nuovo, di livello A e a costo zero: **la diversion è avvenuta
-  sull'alternato dichiarato?** Il campo c'è già (`pirep_flight.alternate`) e il
-  controllo dell'alternato esiste già nel validatore. È la prova più diretta che
-  il pilota stava seguendo la procedura, ed è esattamente il comportamento che
-  questa decisione vuole premiare.
+**Le conseguenze sulla validazione stanno in §7.4bis**, che è il posto giusto per
+un elenco che si consulta. Una però è una scelta e non un dettaglio: il check
+dell'**alternato dichiarato** — la diversion è avvenuta dove il pilota aveva
+scritto che sarebbe andato? — costa zero, perché il campo e il controllo esistono
+già, ed è la prova più diretta che stava seguendo la procedura. È esattamente il
+comportamento che questa decisione vuole premiare.
 
 **Il rischio, detto per intero.** La diversion diventa un modo legittimo di
 spezzare qualunque leg in due voli più corti, e nessuno può provare che il
@@ -1113,31 +1103,14 @@ ADR-007 vieta. Non è una deroga concessa caso per caso a chi scrive al
 validatore: è una **regola pubblicata, uguale per tutti**, che il sistema applica
 da solo. La differenza fra le due è tutto il progetto.
 
-**I parametri, fissati.**
-
-| Cosa | Valore |
-|---|---|
-| Un tour può vietare la diversion | `tour.allow_diversion`, **permessa di default** |
-| Tempo per ripartire da C | `tour.diversion_max_gap_hours`, **default 168 = sette giorni** |
-| Stesso aeromobile | **sì**, check di livello A sulle tratte |
-| Regole di leg | per regola, vedi sotto |
-
-Sui sette giorni: non è generosità, è come si vola davvero. Chi vola il mercoledì
-sera e dirotta riprende il venerdì sera, e un tetto di ventiquattr'ore avrebbe
-punito proprio il pilota che questa decisione vuole premiare.
-
-**Le regole di leg: ogni regola dichiara cosa le succede** (`leg_rule.on_diversion`).
-
-| Valore | Significato | Per quali regole |
-|---|---|---|
-| `carry` | si applica come scritta, sull'unione delle tratte | `landing_runway`, `procedure_required`, `full_stop_required`: la diversion non le tocca — si atterra comunque a B, sulla pista giusta, con la STAR giusta |
-| `waive` | non si valuta, e il rapporto **dice perché** | `overfly`, `altitude_band`: la deviazione le rende impossibili. Non è ignorarle in silenzio: il validatore vede che c'era una regola e perché non conta |
-| `soften` | si valuta, ma l'esito peggiore è `warning` | `avoid` e gli ambigui: la diversion *può* aver causato la violazione, ma il pilota potrebbe anche averla ignorata |
-
-**Default `soften`**, per le regole il cui autore non ci ha pensato: non trasforma
-mai un comportamento corretto in un rifiuto, e si incastra con ADR-035 — visto che
-la macchina non rigetta comunque, in pratica vuol dire «mostralo al validatore col
-contesto attaccato».
+**I parametri stanno in §7.4bis**, con le tre modalità di `leg_rule.on_diversion`
+e la regola per regola. Qui resta il *perché* del numero che sorprende: i **sette
+giorni** per ripartire da C non sono generosità, sono come si vola davvero. Chi
+vola il mercoledì sera e dirotta riprende il venerdì sera, e un tetto di
+ventiquattr'ore avrebbe punito proprio il pilota che questa decisione vuole
+premiare. Il default `soften` si incastra poi con ADR-035: visto che la macchina
+non rigetta comunque, in pratica vuol dire «mostralo al validatore col contesto
+attaccato».
 
 **Perché per regola e non per PIREP.** La versione grossolana — «PIREP dirottato,
 tutte le regole si ammorbidiscono» — ha un difetto serio: dichiarare una diversion
@@ -1614,6 +1587,76 @@ leg. Il ritiro è **reversibile** — se un import successivo rimette la leg,
 `is_active` torna vero — altrimenti sarebbe una porta a senso unico, e
 l'idempotenza vale nei due versi o non vale. Serve una schermata che mostri le
 righe `Missing` a chi pubblica: senza, il segnale c'è ma non lo vede nessuno.
+
+## ADR-053 — «Da correggere» è un rifiuto dei **dati**, non del volo
+
+**Contesto.** `to_modify` è il terzo esito della validazione, ed era l'unico dei
+tre mai progettato: il rilievo B1 chiedeva che cosa il pilota possa modificare,
+se il PIREP torni in coda da solo, se abbia una scadenza e chi lo riveda. Sui
+dati veri del pannello HQ vale **2 casi su 6.975**. È morto, e si capisce perché:
+premerlo apriva un lavoro senza via di ritorno, mentre rigettare chiudeva la
+pratica. Il template 124 di HQ dice che cosa serviva davvero — «rimanda il pirep
+con i dati corretti (verifica callsign, orari, data)».
+
+**Decisione.** `to_modify` è un **rifiuto dei dati, non del volo**: separa «hai
+volato male» da «hai scritto male». Tutto il resto discende da questa frase.
+
+1. **Non tocca il fascicolo disciplinare.** La riga che scrive ha severità
+   `info`, che per definizione non conta verso nessuna soglia e non pesa sulla
+   recidiva. Serve a rendere contabile *quante volte chiediamo di correggere, e
+   per cosa* — che è un difetto del **modulo**, non del pilota. Se invece pesasse,
+   il validatore tornerebbe a rigettare, che è esattamente come è morto.
+2. **Non consuma il termine dei sette giorni.** Il termine della correzione parte
+   dalla richiesta, non dal volo — e non poteva essere altrimenti: la latenza di
+   validazione **misurata** è di cinque giorni in media, fino a 13,6
+   (`data/hq/statistiche_tour.md`). Legare la correzione al termine di riporto
+   l'avrebbe resa impossibile prima ancora di cominciare.
+3. **Si corregge lo stesso PIREP, non se ne apre un altro** — e non è una scelta
+   di comodo: `open_key` include `to_modify`, quindi il server rifiuta un secondo
+   PIREP aperto sulla stessa `(pilota, leg)`. Lo schema aveva già deciso.
+4. **La correzione rientra dalla cima**, `to_modify → submitted`, e da lì
+   ripercorre la pipeline: nuova validazione automatica, poi la coda. Nessuna
+   scorciatoia dedicata da mantenere.
+5. **Torna nella coda comune**, non a chi l'aveva rimandato. Riservarla al
+   validatore originale ricrea sette code personali che si fermano quando uno è
+   in ferie; il contesto viaggia già con `pirep_transition`, che nessuno
+   sovrascrive.
+6. **La leg sbagliata non si corregge così**: si ritira il PIREP e si riporta
+   sulla leg giusta. `withdrawn` libera la sessione del tracker, ed è il caso per
+   cui `claim_key` era stato scritto in quel modo.
+7. **Ha una scadenza**: `modify_deadline_days`, default **7**, parametro di
+   divisione sovrascrivibile dal tour (ADR-027). Sette perché è il numero che il
+   pilota ha già in testa: non se ne introduce un secondo.
+
+**Alla scadenza il PIREP si chiude come `withdrawn`** (Carmine, 29/08/2026). Non
+è la macchina che rigetta un volo — ADR-035 lo vieta, e giustamente: è la
+macchina che chiude una richiesta rimasta senza risposta. La differenza non è
+sofistica, si vede nel fascicolo: `withdrawn` non lascia niente, un rigetto sì.
+Le alternative erano rimandarlo in coda perché lo rigetti una persona — cioè
+spendere tempo di staff proprio sul caso in cui il pilota ha rinunciato — oppure
+lasciarlo lì, che è il difetto che B1 denuncia.
+
+**Quello che non serve, ed è la parte migliore.** Nessuna colonna nuova: la
+scadenza è `decided_at + modify_deadline_days`, e `decided_at` la scrive già la
+decisione. Niente evoluzione dello schema, niente invariante nuovo. Serve invece
+**una cosa nuova di macchina** — un lavoro periodico che porta a `withdrawn` i
+`to_modify` scaduti — e vale per lui la regola dell'archivio ATC: un lavoro
+periodico di cui non si sa se gira è peggio di uno che non c'è.
+
+**E la mail parte subito.** Vale qui la stessa accortezza di §7.2.2: un termine
+ha senso solo se misura *quando il pilota poteva sapere*. Se la notifica arriva
+tardi, il termine misura quando ce ne siamo ricordati.
+
+**Cosa la rimetterebbe in discussione.** Se dopo una stagione i `to_modify`
+restassero sotto l'**1% dei rigetti**, l'esito è ancora morto e va **tolto**
+invece che mantenuto: il costo non è la colonna, è la terza scelta davanti al
+validatore ventimila volte l'anno. Il numero si legge da `pirep_transition`
+senza doverlo raccogliere apposta.
+
+**Il rischio da sorvegliare.** Il ping-pong: rimandare due volte per due difetti
+che si potevano dire insieme. Nessun tetto rigido — sarebbe una regola contro un
+problema che non sappiamo ancora se esiste — ma il cockpit mostra quante volte
+quel PIREP è già stato rimandato, e i giri sono contabili.
 
 ---
 

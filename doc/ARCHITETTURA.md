@@ -1290,6 +1290,39 @@ posizione ATC dichiarata dev'essere davvero stata online, altrimenti resta viola
 effetto è **circoscritto e scritto**, invece di dipendere da quanto il validatore di turno
 interpreta larga la concessione.
 
+#### 7.2.5 «Da correggere»: il terzo esito, e come se ne esce (ADR-053)
+
+`to_modify` è un **rifiuto dei dati, non del volo**: separa «hai volato male» da «hai scritto
+male». Nel sistema di HQ esisteva senza una via d'uscita, e infatti è morto — 2 casi su 6.975.
+
+```
+ DECISIONE «To be modified»     status: in_review → to_modify
+   ├─ motivo obbligatorio (ADR-008), e una riga di dossier con severita' `info`:
+   │  non conta verso nessuna soglia, non pesa sulla recidiva
+   ├─ mail al pilota SUBITO, con che cosa correggere e entro quando
+   └─ il lease si chiude: nessuno lo tiene mentre la palla e' al pilota
+
+ IL PILOTA CORREGGE           status: to_modify → submitted
+   ├─ lo STESSO PIREP: `open_key` include `to_modify`, quindi il server rifiuta
+   │  un secondo PIREP aperto sulla stessa (pilota, leg)
+   ├─ puo' cambiare il volo rivendicato (ADR-017) e i campi dichiarati del
+   │  modulo; NON la leg — quella si corregge ritirando e riportando
+   └─ rientra dalla cima: validazione automatica, poi la coda COMUNE, non
+      il validatore che l'aveva rimandato
+
+ NESSUNO CORREGGE             status: to_modify → withdrawn, alla scadenza
+   └─ `decided_at + modify_deadline_days` (default 7). Non e' la macchina che
+      rigetta un volo (ADR-035): chiude una richiesta senza risposta, e
+      `withdrawn` non lascia niente nel fascicolo
+```
+
+**Il termine della correzione parte dalla richiesta, non dal volo.** Deve: la latenza di
+validazione misurata è di cinque giorni in media e fino a 13,6, quindi al momento della
+richiesta il termine di riporto è già speso. Sono due orologi diversi e vanno tenuti tali.
+
+Serve **un lavoro periodico** che porti a `withdrawn` i `to_modify` scaduti, con lo stesso
+scrupolo del poller ATC: un battito, altrimenti il giorno che smette di girare non se ne accorge
+nessuno.
 
 ### 7.3 Eventi
 
@@ -1407,11 +1440,17 @@ due; la rotta prescritta vale sulla prima tratta e degrada a informativa; il tet
 conta **una** leg comunque; e un check nuovo, gratuito, chiede se il dirottamento è avvenuto
 **sull'alternato dichiarato** — il campo e il controllo esistono già.
 
-**Le regole di leg (§7.1.3)** portano ciascuna un `on_diversion`: `carry` (si applica
-sull'unione delle tratte), `waive` (non si valuta, e il rapporto dice perché), `soften`
-(valutata, ma al massimo `warning`). Default `soften`. Il criterio: *la diversion scusa ciò che
-ha causato, non ciò da cui fa comodo essere scusati* — perciò `landing_runway` resta `carry`,
-mentre `overfly` diventa `waive`.
+**Le regole di leg (§7.1.3)** portano ciascuna un `on_diversion`. Il criterio: *la diversion
+scusa ciò che ha causato, non ciò da cui fa comodo essere scusati*.
+
+| Valore | Significato | Per quali regole |
+|---|---|---|
+| `carry` | si applica come scritta, sull'unione delle tratte | `landing_runway`, `procedure_required`, `full_stop_required`: la diversion non le tocca — si atterra comunque a B, sulla pista giusta, con la STAR giusta |
+| `waive` | non si valuta, e il rapporto **dice perché** | `overfly`, `altitude_band`: la deviazione le rende impossibili. Non è ignorarle in silenzio: il validatore vede che c'era una regola e perché non conta |
+| `soften` | si valuta, ma l'esito peggiore è `warning` | `avoid` e gli ambigui: la diversion *può* aver causato la violazione, ma il pilota potrebbe anche averla ignorata |
+
+**Default `soften`**, per le regole il cui autore non ci ha pensato: non trasforma mai un
+comportamento corretto in un rifiuto.
 
 **Il rischio da sorvegliare**: la diversion è un modo legittimo di spezzare qualunque leg in due
 voli più corti, e nessuno può provare che il maltempo non ci fosse. La difesa non è un controllo:

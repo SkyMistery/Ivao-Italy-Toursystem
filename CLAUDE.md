@@ -17,7 +17,7 @@ Il repository è sotto git dal 28/08/2026.
 | `db/evoluzioni/` | Script numerati per i database già creati | Ogni modifica allo schema ne aggiunge uno, **e** aggiorna `schema.sql` |
 | `db/invarianti.test.sql` | 40 violazioni che il server respinge | Ogni invariante nuovo si aggiunge qui, e deve **fallire** se lo si rompe |
 | `db/prova-invarianti.sh` | L'esecutore di quella regola: carica lo schema pulito, conta i rifiuti | Gira in CI e in locale. Il numero atteso è **esatto**, non un minimo |
-| `doc/ADR.md` | **51 decisioni**, con il perché e cosa le rimetterebbe in discussione | Si legge prima di cambiare idea su qualcosa |
+| `doc/ADR.md` | **52 decisioni**, con il perché e cosa le rimetterebbe in discussione | Si legge prima di cambiare idea su qualcosa |
 | `doc/ARCHITETTURA.md` | Il progetto tecnico (176 KB) | Non si dà da leggere a nessuno; si consulta per sezione |
 | `doc/VERIFICHE.md` | Otto misure sul campo, con il metodo per rifarle | Le misure vanno qui, non nell'ADR |
 | `doc/METODO.md` | **Come non ricascarci**: tre regole, un cancello, una domanda | Si legge prima di aprire una fase nuova. È corto apposta |
@@ -56,10 +56,11 @@ catalogo `reason_code`, riga di `pilot_record` con la severità, e una riga di s
 obbligata quando il validatore si scosta da quello che la soglia suggeriva.
 
 ⚠️ **Tre cose che il documento promette e il codice ancora non fa**, ed è meglio saperlo prima di
-fidarsi: `to_modify` non è un esito possibile (rilievo B1, non è progettato); `expires_on` resta
-`null`, quindi **i warning non decadono**, contano tutti per sempre (serve `warning_reset` nella
-configurazione di divisione, §7.6.1); e nessuno aggiorna `pilot_tour_progress`, spedisce la mail
-di feedback o rivaluta gli award.
+fidarsi: `to_modify` **è progettato ma non implementato** (ADR-053 e §7.2.5 — `PirepDecider`
+conosce solo accetta e rigetta, e manca il lavoro periodico che scade i `to_modify`);
+`expires_on` resta `null`, quindi **i warning non decadono**, contano tutti per sempre (serve
+`warning_reset` nella configurazione di divisione, §7.6.1); e nessuno aggiorna
+`pilot_tour_progress`, spedisce la mail di feedback o rivaluta gli award.
 
 ## Come si fa girare
 

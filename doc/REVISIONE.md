@@ -102,12 +102,15 @@ Più due minori: «una regola sola, **tre usi**» in §7.5.1 contro «**due usi*
 
 ### B — Bloccanti
 
-**B1. `to_modify` è uno stato senza uscita.** Il validatore preme «To be modified»: e poi? Non è
-descritto che cosa il pilota può modificare, se il PIREP torna in coda da solo o va reinviato, se
-conserva la sessione tracker agganciata, se ha una scadenza, né chi lo rivede. Un PIREP
-`to_modify` mai corretto resta appeso per sempre, e `pilot_tour_progress` conta
-`to_modify_legs` senza dire cosa li chiude. **È uno dei tre esiti della funzione centrale del
-sistema, ed è l'unico dei tre non progettato.**
+**B1. ~~`to_modify` è uno stato senza uscita.~~ → chiuso il 29/08/2026, [ADR-053](./ADR.md).**
+Il rilievo chiedeva che cosa il pilota può modificare, se il PIREP torna in coda da solo o va
+reinviato, se conserva la sessione tracker agganciata, se ha una scadenza e chi lo rivede.
+Risposte, nell'ordine: i campi dichiarati e il volo rivendicato ma **non la leg**; rientra dalla
+cima (`to_modify → submitted`) e torna nella coda **comune**; sì, la sessione resta agganciata
+finché il PIREP è vivo; sì, `modify_deadline_days` con default 7 **contati dalla richiesta e non
+dal volo**; chiunque, tranne il pilota stesso. E quello che il rilievo temeva davvero — «resta
+appeso per sempre» — si chiude da sé: alla scadenza il PIREP diventa `withdrawn`, che non lascia
+niente nel fascicolo. Progettato in §7.2.5, **non ancora implementato**.
 
 **B2. Nessun ricorso sui PIREP, e nessun modo di correggere una decisione umana sbagliata.**
 Non c'è riapertura, annullamento né rettifica. §3.13 promette che l'audit «è l'unico modo per
