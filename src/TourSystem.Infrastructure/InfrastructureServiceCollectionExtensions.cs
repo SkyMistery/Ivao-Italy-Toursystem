@@ -13,6 +13,7 @@ using TourSystem.Infrastructure.Auditing;
 using TourSystem.Infrastructure.Identity;
 using TourSystem.Infrastructure.Ivao;
 using TourSystem.Infrastructure.Persistence;
+using TourSystem.Infrastructure.Pireps;
 
 namespace TourSystem.Infrastructure;
 
@@ -66,6 +67,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<TourPublicationChecker>();
         services.AddScoped<TourPublisher>();
         services.AddScoped<TourTextEditor>();
+        services.AddScoped<ReviewDispatcher>();
         services.AddScoped<IAirportLookup, AirportCacheLookup>();
 
         services.AddHttpClient<OurAirportsComplement>(client =>
