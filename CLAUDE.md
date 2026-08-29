@@ -19,10 +19,10 @@ Il repository è sotto git dal 28/08/2026.
 | `db/prova-invarianti.sh` | L'esecutore di quella regola: carica lo schema pulito, conta i rifiuti | Gira in CI e in locale. Il numero atteso è **esatto**, non un minimo |
 | `doc/ADR.md` | **52 decisioni**, con il perché e cosa le rimetterebbe in discussione | Si legge prima di cambiare idea su qualcosa |
 | `doc/ARCHITETTURA.md` | Il progetto tecnico (176 KB) | Non si dà da leggere a nessuno; si consulta per sezione |
-| `doc/VERIFICHE.md` | Otto misure sul campo, con il metodo per rifarle | Le misure vanno qui, non nell'ADR |
+| `doc/VERIFICHE.md` | Nove misure sul campo, con il metodo per rifarle | Le misure vanno qui, non nell'ADR. **E9 è aperta e blocca l'intake di F2** |
 | `doc/METODO.md` | **Come non ricascarci**: tre regole, un cancello, una domanda | Si legge prima di aprire una fase nuova. È corto apposta |
 | `doc/PROPOSTA.md` | Le 5 pagine per la direzione | È il contratto: dice cosa abbiamo promesso |
-| `doc/REVISIONE.md` | La revisione critica del 27/08: rilievi A/B/C/D | È una **lista di lavoro**, non un saggio. Le B ancora aperte sono il grosso di F2 |
+| `doc/REVISIONE.md` | La revisione critica del 27/08: rilievi A/B/C/D | È una **lista di lavoro**, non un saggio. Le B ancora aperte sono il grosso di F2; **B1 è chiuso** (ADR-053) |
 | `doc/ARCHIVIO_ATC.md` | Il poller ATC di `atc.it.ivao.aero` (ADR-029) | Va in produzione **entro novembre 2026**: la continuità dell'archivio non si recupera |
 | `doc/RULESET_PROPOSTA_IT.md` · `doc/REGOLAMENTO_OD.md` | Regole GR/RR/IR · regolamento OD | |
 | `data/hq/` | Estrazione dal pannello HQ del 28/08 | I numeri veri, 18 regolamenti, 12 template. Il `README.md` elenca **le cinque cose impreviste** che ha trovato |
@@ -102,8 +102,11 @@ I due test che parlano con l'API vera si saltano da soli se in ambiente mancano
    scaricano cancellando. Il 28/08 si è pagato in peso invece che in numero: la 052 è rientrata
    nella 033 (stesso principio), la stima delle ore della 030 è andata in PROPOSTA §4, il
    verbale dell'estrazione della 031 in `data/hq/README.md`, e la 016 e la 026 hanno perso la
-   parte stantia. La 045 e la 048 ora dichiarano nell'indice **con che cosa scadono**: usciranno
-   da sole.*
+   parte stantia. La 045, la 048 e la 053 ora dichiarano nell'indice **con che cosa scadono**:
+   usciranno da sole. Il 29/08 si è pagato ancora in peso: la 053 costa 84 righe, e le due
+   tabelle della 042 — parametri della diversion e modalità di `on_diversion` — sono uscite
+   dall'ADR e atterrate in ARCHITETTURA §7.4bis, che già le portava quasi per intero. La 042
+   passa da 99 a 71 righe; l'ADR cresce di 42 nette invece di 84.*
 4. **Provare, non supporre.** Otto verifiche sul campo hanno ribaltato tre scelte di
    progetto. Lo schema si carica su MariaDB vera prima di dire che funziona, e il codice che
    parla con IVAO si prova contro IVAO.
@@ -153,23 +156,43 @@ divergenza**. Al primo giro ha trovato un contenitore che non era importabile af
 
 ## Che cosa manca
 
-**Per chiudere F0:** il **deploy** su `tours.it.ivao.aero`. Non ancora possibile.
+**Per chiudere F0:** il **deploy** su `tours.it.ivao.aero`. Non ancora possibile — ⚠️ e *perché*
+non lo sia non è scritto da nessuna parte: prima di pianificarlo, chiedere se manca l'accesso al
+Plesk, il DNS, l'hosting .NET o le credenziali IVAO definitive (quelle attuali sono temporanee).
 
 **Prima del seed di F1**, lavoro sui dati: flotte da prosa a codici ICAO, quattro regolamenti e
 quattro template da tradurre, `FL660` da decidere, GR4 da riscrivere come default.
 
-**Per andare avanti con F2**, l'**intake** è fermo su una domanda aperta: ⚠️ **come si chiedono
-davvero all'API le sessioni del tracker di un pilota.** Provato il 29/08/2026 con le credenziali
-vere: `/v2/tracker/sessions` risponde **503**, `/v2/users/{vid}/tracker/sessions` **404**,
-`/v2/tracker/sessions/pilots` **400 con corpo vuoto** — cioè esiste ma vuole parametri che non
-sappiamo. Senza quel contratto, la «proposta automatica del volo» di §7.2 si scriverebbe su una
-forma supposta, ed è esattamente ciò che ADR-049 è costato. Da chiarire con la documentazione
-IVAO o con HQ, prima di scrivere il matching.
+**Per finire F2**, in ordine di utilità:
 
-**Poi:** il resto di F2 · F3 validazione livello A · F4 portale e Online Day · F5 eventi e
+1. La **mail di feedback** (outbox). Non è rimandabile per una ragione di merito: §7.2.2 fonda
+   la tolleranza sul reject — e ADR-053 il termine della correzione — sull'assunto che «la
+   notifica è immediata». Senza, quei termini non misurano quando il pilota poteva sapere:
+   misurano quando ce ne siamo ricordati. ⚠️ `outbox_message.lock_token` è un altro `CHAR(36)`:
+   vedi la trappola di Pomelo qui sopra.
+2. Il **cockpit**: la coda e la decisione esistono, ma non c'è nessuna schermata che le usi.
+3. **`to_modify`**: progettato (ADR-053, §7.2.5), da implementare. È un ramo in più in
+   `PirepDecider` e un **lavoro periodico** che porta a `withdrawn` gli scaduti — con un battito,
+   altrimenti il giorno che smette di girare non se ne accorge nessuno.
+4. `pilot_tour_progress`, che oggi nessuno aggiorna, e lo sblocco forzato del lease (§7.6.7).
+
+⚠️ L'**intake** — la «proposta automatica del volo» di §7.2 — è **fermo su E9**: non sappiamo
+come si chiedono all'API le sessioni del tracker di un pilota. Tre forme provate contro l'API
+vera il 29/08, tre esiti e nessuno utile; il dettaglio e il metodo per rifarlo stanno in
+[`VERIFICHE.md`](doc/VERIFICHE.md). Serve la documentazione di `api.ivao.aero/docs` o una
+domanda a HQ. **Non ci si costruisce sopra a indovinare**: è esattamente ciò che ADR-049 è già
+costato una volta.
+
+**Poi:** F3 validazione livello A · F4 portale e Online Day · F5 eventi e
 award · F6 consolidamento · F7 Discord (webhook) · F8 Pilot Life (rinviata).
 Fuori fase e **prima di tutto**: il poller ATC su `atc.it.ivao.aero` (ADR-029), in produzione
 entro novembre 2026.
+
+**Le decisioni che restano da prendere** prima di F3 e F4 sono i rilievi B ancora aperti di
+[`REVISIONE.md`](doc/REVISIONE.md) — B1 è chiuso (ADR-053), il resto no. I più vicini: **B2**
+(non esiste modo di rettificare una decisione umana sbagliata), **B3** (l'iscrizione a un tour
+non esiste come concetto), **B11** (la coda non ha priorità né SLA: oggi ordina solo
+unmatched-prima-poi-per-data, che è quanto §7.2 specifica).
 
 **Debiti minori:** i token di Atmosphere non sono ancora integrati (serve una pipeline che non
 li forki nel repository, ADR-005); il CSS è dichiaratamente di servizio.

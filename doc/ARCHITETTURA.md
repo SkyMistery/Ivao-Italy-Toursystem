@@ -2680,12 +2680,20 @@ implementate**: riguardano l'archiviazione delle stagioni e le attività, e arri
 Ogni fase è rilasciabile e porta valore da sola. Le stime sono a spanne, per una persona che
 ci lavora nei ritagli.
 
-> **Stato al 28/08/2026.** **F0 fatta**, tranne il deploy: soluzione, EF Core sullo schema,
+> **Stato al 29/08/2026.** **F0 fatta**, tranne il deploy: soluzione, EF Core sullo schema,
 > login IVAO con i ruoli dalle cariche, configurazione di divisione, i18n con inglese
 > obbligatorio, audit, client API IVAO, catalogo aeroporti e piste. **F1 fatta**: import XLSX
 > idempotente con anteprima delle differenze, form di modifica della leg, clonazione della
 > stagione, workflow di pubblicazione con i controlli di §11bis e la regola dei quattro occhi
-> (ADR-033). 161 test, di cui 97 su MariaDB vera, più lo schema e i 40 invarianti provati da
+> (ADR-033).
+>
+> **F2 aperta, e per pezzi**: il PIREP e il dossier sono mappati; la **coda con il lease** di
+> §7.6 c'è (`ReviewDispatcher`) e la **decisione** anche (`PirepDecider`, accetta e rigetta).
+> Mancano l'**intake** — fermo su E9, vedi [`VERIFICHE.md`](./VERIFICHE.md) — il **cockpit**, la
+> **mail di feedback**, `to_modify` (progettato in §7.2.5, non implementato) e l'aggiornamento di
+> `pilot_tour_progress`.
+>
+> 178 test, di cui 114 su MariaDB vera, più lo schema e i 40 invarianti provati da
 > `db/prova-invarianti.sh`. Il codice sta in `src/`, l'orientamento in `CLAUDE.md`, il metodo
 > in [`METODO.md`](./METODO.md).
 

@@ -1,4 +1,4 @@
-# Verifiche sul campo — 27/08/2026
+# Verifiche sul campo — 27/08/2026, aggiornate al 29/08/2026
 
 > Esiti delle verifiche elencate nella sezione E di [`REVISIONE.md`](./REVISIONE.md).
 > Ogni voce riporta **come** è stata misurata, così che il risultato sia ripetibile.
@@ -12,6 +12,7 @@
 | **E6** | **Sim rate 2x/4x** | ✅ **testata su tracce sintetiche** | Il rapporto separa nettamente: 1x ≤ 1,012 · 2x ≥ 1,946. Zero falsi positivi su 1.536 campioni |
 | **E3** | **Python sull'hosting** | ❌ **no** | Non gira: il livello A va riscritto in C#. La duplicazione è reale — vedi §E3 per come contenerla |
 | **E8** | **Copertura dei dati pista** | ✅ **misurata, e ha cambiato la fonte** | OurAirports: soglie per il **37%**. Si e' passati all'**API IVAO** con OurAirports come paracadute (ADR-049): **24.039** aeroporti, **8.549** con IATA — piu' di entrambe le fonti da sole |
+| **E9** | **Come si chiedono le sessioni del tracker di un pilota** | ❌ **aperta, e blocca l'intake di F2** | Tre forme provate, tre esiti diversi e nessuno utile: **503**, **404**, **400 con corpo vuoto**. Il token e il whazzup funzionano, quindi non e' un problema di credenziali |
 
 ---
 
@@ -427,6 +428,35 @@ WHERE a.iata IS NOT NULL
 ```
 
 ---
+
+## E9 — Come si chiedono le sessioni del tracker di un pilota ❌ aperta
+
+**Perché conta.** È il primo passo di §7.2: il pilota dichiara di aver volato una leg e il
+sistema gli **propone il volo** interrogando l'API per il suo VID. Senza il contratto di quella
+chiamata, l'intake di F2 si scriverebbe su una forma supposta — che è precisamente ciò che
+ADR-049 è già costato una volta.
+
+**Come, il 29/08/2026.** Token `client_credentials` con le credenziali di sviluppo (quelle di
+`dotnet user-secrets`), poi tre GET con `Authorization: Bearer`. Il VID di prova è un pilota
+qualunque preso dal whazzup pubblico in quel momento.
+
+| Chiamata | Esito |
+|---|---|
+| `GET /v2/tracker/sessions?limit=2` | **503** Service Unavailable |
+| `GET /v2/users/{vid}/tracker/sessions?limit=2` | **404** Not Found |
+| `GET /v2/tracker/sessions/pilots?userId={vid}` | **400** Bad Request, **corpo vuoto** |
+| idem, con `from=`/`to=` · idem, senza `userId` | **400**, corpo vuoto |
+
+**Cosa si può concludere, e cosa no.** Il token si ottiene e vale mezz'ora, e
+`GET /v2/tracker/whazzup` risponde con i dati veri: **non è un problema di credenziali né di
+raggiungibilità** — E7 regge. Il 404 dice che quella forma non esiste. Il **400 su
+`/tracker/sessions/pilots` è l'indizio buono**: l'endpoint c'è, e rifiuta i parametri che gli
+abbiamo dato. Ma risponde con un corpo vuoto, quindi non dice quali vuole, e tirare a indovinare
+su un'API che ci ospita gratis è il modo di farsi limitare.
+
+**Cosa serve per chiuderla.** La documentazione di `api.ivao.aero/docs` sulla famiglia
+`/tracker/sessions`, oppure una domanda a HQ. Finché resta aperta, di F2 si costruisce tutto il
+resto — la coda, la decisione, il feedback — che non dipende da questa chiamata.
 
 ## E2 residuo — affidabilità del flag `onground` ✅ chiuso per decisione
 

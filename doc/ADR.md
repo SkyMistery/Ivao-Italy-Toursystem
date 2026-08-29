@@ -1663,8 +1663,7 @@ quel PIREP è già stato rimandato, e i giri sono contabili.
 ## Decisioni ancora aperte
 
 Delle quattro aperte il 27/08/2026, **nessuna**: sono ADR-028, 029, 030 e 031.
-
-Restano due cose da **verificare**, che non sono decisioni:
+Chiuse anche le tre verifiche che restavano:
 
 - ~~E7 — che il Plesk della divisione raggiunga `api.ivao.aero`~~ → **chiusa il
   28/08/2026: sì, via API v2** (`api.ivao.aero/docs`). ADR-029 regge.
@@ -1673,3 +1672,10 @@ Restano due cose da **verificare**, che non sono decisioni:
   (`data/hq/statistiche_tour.md`).
 - ~~Se il puro sorvolo dell'Italia valga per l'Online Day~~ → **chiuso il
   28/08/2026: no.** Servono **partenza o arrivo in territorio**. Vedi ADR-035.
+
+**Se n'è aperta una nuova il 29/08/2026**, e non è una decisione ma una cosa da
+sapere: **come si chiedono all'API le sessioni del tracker di un pilota**
+(verifica **E9** in [`VERIFICHE.md`](./VERIFICHE.md)). Tre forme provate contro
+l'API vera, tre esiti e nessuno utile. Blocca l'**intake** di F2 — la proposta
+automatica del volo di §7.2 — e nient'altro: la coda, la decisione e il feedback
+non ci passano.
