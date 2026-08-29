@@ -43,6 +43,9 @@ public sealed class TourSystemDbContext(DbContextOptions<TourSystemDbContext> op
     // ─── PIREP (F2) ──────────────────────────────────────────────────────────
     public DbSet<Pirep> Pireps => Set<Pirep>();
     public DbSet<PirepTransition> PirepTransitions => Set<PirepTransition>();
+    public DbSet<ReasonCode> ReasonCodes => Set<ReasonCode>();
+    public DbSet<PilotRecord> PilotRecords => Set<PilotRecord>();
+    public DbSet<PilotRecordReason> PilotRecordReasons => Set<PilotRecordReason>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

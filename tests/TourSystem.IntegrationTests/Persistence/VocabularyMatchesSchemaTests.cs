@@ -51,6 +51,8 @@ public sealed class VocabularyMatchesSchemaTests
         { "tour", "report_deadline_mode", AuthoringVocabulary.DeadlineModes },
         { "pirep", "status", CostantiDi(typeof(PirepStatuses)) },
         { "pirep_transition", "channel", CostantiDi(typeof(TransitionChannels)) },
+        { "pilot_record", "severity", CostantiDi(typeof(RecordSeverities)) },
+        { "reason_code", "default_severity", AuthoringVocabulary.Severities },
     };
 
     [Theory]
@@ -86,11 +88,16 @@ public sealed class VocabularyMatchesSchemaTests
             .Where(f => f is { IsLiteral: true, IsInitOnly: false } && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()!)];
 
-    // MariaDB normalizza la clausola: `colonna` in ('a','b'). Tutto ciò che non
-    // ha questa forma — gli invarianti composti, i confronti fra colonne — non è
-    // un vocabolario e qui non interessa.
+    // MariaDB normalizza la clausola: `colonna` in ('a','b'), oppure
+    // `colonna` is null or `colonna` in ('a','b') quando la colonna è
+    // facoltativa. Sono lo stesso vocabolario, e la seconda forma è la più
+    // comune nello schema: escluderla lasciava scoperte proprio le colonne
+    // opzionali. Tutto ciò che non ha una di queste due forme — gli invarianti
+    // composti, i confronti fra colonne — non è un vocabolario e qui non
+    // interessa.
     private static readonly Regex ElencoIn = new(
-        @"^`(?<colonna>[a-z_]+)`\s+in\s+\((?<valori>'[^)]*')\)$",
+        @"^(?:`(?<facoltativa>[a-z_]+)`\s+is\s+null\s+or\s+)?"
+        + @"`(?<colonna>[a-z_]+)`\s+in\s+\((?<valori>'[^)]*')\)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex Valore = new(
@@ -126,7 +133,14 @@ public sealed class VocabularyMatchesSchemaTests
                 var tabella = reader.GetString(0);
                 var match = ElencoIn.Match(reader.GetString(1).Trim());
 
-                if (!match.Success)
+                var facoltativa = match.Groups["facoltativa"];
+                var colonna = match.Groups["colonna"].Value;
+
+                // `a is null or `b` in (…)` su due colonne diverse è un
+                // invariante, non un vocabolario.
+                if (!match.Success
+                    || (facoltativa.Success
+                        && !string.Equals(facoltativa.Value, colonna, StringComparison.Ordinal)))
                 {
                     continue;
                 }
