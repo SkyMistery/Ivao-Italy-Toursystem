@@ -68,6 +68,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<TourPublisher>();
         services.AddScoped<TourTextEditor>();
         services.AddScoped<ReviewDispatcher>();
+        services.AddScoped<PirepDecider>();
         services.AddScoped<IAirportLookup, AirportCacheLookup>();
 
         services.AddHttpClient<OurAirportsComplement>(client =>

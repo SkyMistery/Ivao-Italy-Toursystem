@@ -5,8 +5,8 @@ Sostituisce l'uso del back-office di HQ (`tours.th.ivao.aero`) per i tour divisi
 Gira su `tours.it.ivao.aero`, **.NET 10 + Blazor Server + EF Core + MariaDB 11.4** sul Plesk
 della divisione. Proposta **approvata dalla direzione il 28/08/2026**.
 
-**A che punto siamo:** F0 completa tranne il deploy, F1 completa, **F2 aperta**. **172 test
-verdi** (64 unitari + 108 su MariaDB vera), più lo schema e i 40 invarianti provati dalla CI.
+**A che punto siamo:** F0 completa tranne il deploy, F1 completa, **F2 aperta**. **178 test
+verdi** (64 unitari + 114 su MariaDB vera), più lo schema e i 40 invarianti provati dalla CI.
 Il repository è sotto git dal 28/08/2026.
 
 ## Dove sta la verità
@@ -38,7 +38,7 @@ IvaoTourSystem.slnx
 ├── src/TourSystem.Infrastructure/  EF Core, client API IVAO, import/export, audit
 ├── src/TourSystem.Web/             Blazor Web App: login OIDC, back-office staff
 ├── src/TourSystem.Contracts/       DTO del contratto agent — vuoto, arriva con F3b
-└── tests/                          64 unitari + 108 di integrazione su MariaDB vera
+└── tests/                          64 unitari + 114 di integrazione su MariaDB vera
 ```
 
 **Cosa funziona già:** login IVAO con i ruoli derivati dalle cariche · audit · i18n IT/EN ·
@@ -47,10 +47,19 @@ della leg · clonazione della stagione · workflow di pubblicazione con i contro
 **regola dei quattro occhi** (ADR-033: chi scrive un tour non lo approva, salvo che
 `Division:AllowSelfApproval` lo consenta — per le divisioni con un solo tour manager).
 
-**Di F2 c'è finora:** il PIREP e il dossier disciplinare mappati su EF, e la **coda di revisione
-con il lease** di §7.6 (`ReviewDispatcher`): presa in carico con una sola `UPDATE` condizionata,
-TTL di 30 minuti, rinnovo e rilascio legati al token, e la coda che **nasconde a ogni validatore
-i propri PIREP** invece di lasciarglielo scoprire contro il vincolo del server.
+**Di F2 c'è finora:** il PIREP e il dossier mappati su EF · la **coda di revisione con il lease**
+di §7.6 (`ReviewDispatcher`): presa in carico con una sola `UPDATE` condizionata, TTL di 30
+minuti, rinnovo e rilascio legati al token, e la coda che **nasconde a ogni validatore i propri
+PIREP** invece di lasciarglielo scoprire contro il vincolo del server · la **decisione**
+(`PirepDecider`): accetta o rigetta con il token del lease a comandare, motivo obbligatorio dal
+catalogo `reason_code`, riga di `pilot_record` con la severità, e una riga di spiegazione
+obbligata quando il validatore si scosta da quello che la soglia suggeriva.
+
+⚠️ **Tre cose che il documento promette e il codice ancora non fa**, ed è meglio saperlo prima di
+fidarsi: `to_modify` non è un esito possibile (rilievo B1, non è progettato); `expires_on` resta
+`null`, quindi **i warning non decadono**, contano tutti per sempre (serve `warning_reset` nella
+configurazione di divisione, §7.6.1); e nessuno aggiorna `pilot_tour_progress`, spedisce la mail
+di feedback o rivaluta gli award.
 
 ## Come si fa girare
 
