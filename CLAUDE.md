@@ -5,8 +5,8 @@ Sostituisce l'uso del back-office di HQ (`tours.th.ivao.aero`) per i tour divisi
 Gira su `tours.it.ivao.aero`, **.NET 10 + Blazor Server + EF Core + MariaDB 11.4** sul Plesk
 della divisione. Proposta **approvata dalla direzione il 28/08/2026**.
 
-**A che punto siamo:** F0 completa tranne il deploy, F1 completa. **161 test verdi**
-(64 unitari + 97 su MariaDB vera), più lo schema e i 40 invarianti provati dalla CI.
+**A che punto siamo:** F0 completa tranne il deploy, F1 completa, **F2 aperta**. **164 test
+verdi** (64 unitari + 100 su MariaDB vera), più lo schema e i 40 invarianti provati dalla CI.
 Il repository è sotto git dal 28/08/2026.
 
 ## Dove sta la verità
@@ -38,7 +38,7 @@ IvaoTourSystem.slnx
 ├── src/TourSystem.Infrastructure/  EF Core, client API IVAO, import/export, audit
 ├── src/TourSystem.Web/             Blazor Web App: login OIDC, back-office staff
 ├── src/TourSystem.Contracts/       DTO del contratto agent — vuoto, arriva con F3b
-└── tests/                          64 unitari + 97 di integrazione su MariaDB vera
+└── tests/                          64 unitari + 100 di integrazione su MariaDB vera
 ```
 
 **Cosa funziona già:** login IVAO con i ruoli derivati dalle cariche · audit · i18n IT/EN ·
@@ -46,6 +46,9 @@ catalogo aeroporti e piste · importazione XLSX con anteprima delle differenze �
 della leg · clonazione della stagione · workflow di pubblicazione con i controlli di §11bis e la
 **regola dei quattro occhi** (ADR-033: chi scrive un tour non lo approva, salvo che
 `Division:AllowSelfApproval` lo consenta — per le divisioni con un solo tour manager).
+
+**Di F2 c'è finora:** il PIREP mappato su EF (`Pirep`, `PirepTransition`), e con esso i due
+punti che lo interrogavano in SQL diretto tornati query normali.
 
 ## Come si fa girare
 
@@ -117,6 +120,10 @@ divergenza**. Al primo giro ha trovato un contenitore che non era importabile af
 - **Il nonce OIDC non sopravvive.** Il codice di autorizzazione è un JWT che non lo trasporta:
   la validazione va disattivata, PKCE resta (ADR-046).
 - **Pomelo è fermo a EF Core 9.** Lo stack EF è pinnato a 9.x su runtime .NET 10 (ADR-045).
+- **`CHAR(36)` è di Pomelo, non tuo: è il tipo che riserva ai GUID.** Mapparci sopra una
+  `string` — `pirep.lock_token` — non sbaglia una query: **impedisce di costruire il modello**,
+  cioè fa cadere l'applicazione all'avvio e *tutti* i test di integrazione insieme, con una
+  `NullReferenceException` dentro EF che non nomina la colonna. La proprietà è un `Guid?`.
 - **Un `DbCommand` scritto a mano non entra nella transazione di EF.** MySqlConnector lo rifiuta:
   va passata esplicitamente a ogni comando.
 - **In Blazor Server un servizio *scoped* vive quanto il circuito**, cioè ore. Le pagine aprono
@@ -139,14 +146,13 @@ divergenza**. Al primo giro ha trovato un contenitore che non era importabile af
 **Prima del seed di F1**, lavoro sui dati: flotte da prosa a codici ICAO, quattro regolamenti e
 quattro template da tradurre, `FL660` da decidere, GR4 da riscrivere come default.
 
-**Poi:** F2 PIREP e coda · F3 validazione livello A · F4 portale e Online Day · F5 eventi e
+**Poi:** il resto di F2 · F3 validazione livello A · F4 portale e Online Day · F5 eventi e
 award · F6 consolidamento · F7 Discord (webhook) · F8 Pilot Life (rinviata).
 Fuori fase e **prima di tutto**: il poller ATC su `atc.it.ivao.aero` (ADR-029), in produzione
 entro novembre 2026.
 
 **Debiti minori:** i token di Atmosphere non sono ancora integrati (serve una pipeline che non
-li forki nel repository, ADR-005); il CSS è dichiaratamente di servizio; la tabella `pirep` non
-è mappata e i due punti che la interrogano usano SQL diretto, in attesa di F2.
+li forki nel repository, ADR-005); il CSS è dichiaratamente di servizio.
 
 ## Cosa NON riproporre
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TourSystem.Domain.Entities;
 using TourSystem.Domain.Entities.Authoring;
+using TourSystem.Domain.Entities.Pireps;
 
 namespace TourSystem.Infrastructure.Persistence;
 
@@ -38,6 +39,11 @@ public sealed class TourSystemDbContext(DbContextOptions<TourSystemDbContext> op
     public DbSet<LegRule> LegRules => Set<LegRule>();
     public DbSet<LegManoeuvre> LegManoeuvres => Set<LegManoeuvre>();
     public DbSet<LegAmendment> LegAmendments => Set<LegAmendment>();
+
+    // ─── PIREP (F2) ──────────────────────────────────────────────────────────
+    public DbSet<Pirep> Pireps => Set<Pirep>();
+    public DbSet<PirepTransition> PirepTransitions => Set<PirepTransition>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

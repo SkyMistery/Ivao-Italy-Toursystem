@@ -7,6 +7,7 @@ using TourSystem.Application.Authoring;
 using TourSystem.Application.Authorization;
 using TourSystem.Domain.Entities;
 using TourSystem.Domain.Entities.Authoring;
+using TourSystem.Domain.Entities.Pireps;
 using TourSystem.Infrastructure;
 using TourSystem.Infrastructure.Persistence;
 
@@ -48,6 +49,8 @@ public sealed class VocabularyMatchesSchemaTests
         { "tour", "completion_mode", AuthoringVocabulary.CompletionModes },
         { "tour", "generation_mode", AuthoringVocabulary.GenerationModes },
         { "tour", "report_deadline_mode", AuthoringVocabulary.DeadlineModes },
+        { "pirep", "status", CostantiDi(typeof(PirepStatuses)) },
+        { "pirep_transition", "channel", CostantiDi(typeof(TransitionChannels)) },
     };
 
     [Theory]

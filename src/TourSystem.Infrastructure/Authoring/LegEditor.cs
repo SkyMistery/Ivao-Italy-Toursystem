@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using TourSystem.Application.Auditing;
 using TourSystem.Application.Authoring;
 using TourSystem.Domain.Entities.Authoring;
+using TourSystem.Domain.Entities.Pireps;
 using TourSystem.Infrastructure.Persistence;
 
 namespace TourSystem.Infrastructure.Authoring;
@@ -200,40 +201,14 @@ public sealed class LegEditor(
     private static bool Outside(DateTime? value, DateTime start, DateTime end) =>
         value is { } v && (v < start || v > end);
 
-    private async Task<bool> IsFlownAsync(int legId, CancellationToken cancellationToken)
-    {
-        // La tabella pirep arriva con F2: fino ad allora si interroga direttamente.
-        var connection = db.Database.GetDbConnection();
-        var owns = connection.State != System.Data.ConnectionState.Open;
-
-        if (owns)
-        {
-            await db.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        try
-        {
-            using var command = connection.CreateCommand();
-            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
-            command.CommandText =
-                "SELECT EXISTS(SELECT 1 FROM pirep WHERE leg_id = @leg AND status <> 'withdrawn')";
-
-            var parameter = command.CreateParameter();
-            parameter.ParameterName = "@leg";
-            parameter.Value = legId;
-            command.Parameters.Add(parameter);
-
-            var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            return Convert.ToInt32(result, System.Globalization.CultureInfo.InvariantCulture) == 1;
-        }
-        finally
-        {
-            if (owns)
-            {
-                await db.Database.CloseConnectionAsync().ConfigureAwait(false);
-            }
-        }
-    }
+    /// <summary>
+    /// Vero se qualcuno l'ha gia' volata. Un report ritirato non conta: non e'
+    /// un volo che qualcuno rivendica.
+    /// </summary>
+    private Task<bool> IsFlownAsync(int legId, CancellationToken cancellationToken) =>
+        db.Pireps.AnyAsync(
+            p => p.LegId == legId && p.Status != PirepStatuses.Withdrawn,
+            cancellationToken);
 
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

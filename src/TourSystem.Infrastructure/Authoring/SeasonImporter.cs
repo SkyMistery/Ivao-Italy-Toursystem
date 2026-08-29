@@ -5,6 +5,7 @@ using TourSystem.Application.Auditing;
 using TourSystem.Application.Authoring;
 using TourSystem.Application.Authorization;
 using TourSystem.Domain.Entities.Authoring;
+using TourSystem.Domain.Entities.Pireps;
 using TourSystem.Infrastructure.Persistence;
 
 namespace TourSystem.Infrastructure.Authoring;
@@ -151,55 +152,21 @@ public sealed class SeasonImporter(
     private async Task<HashSet<int>> LoadFlownLegIdsAsync(
         List<int> legIds, CancellationToken cancellationToken)
     {
-        var flown = new HashSet<int>();
-
         if (legIds.Count == 0)
         {
-            return flown;
+            return [];
         }
 
-        // La tabella pirep non è ancora mappata: arriva con F2. Finché non c'è,
-        // la si interroga direttamente — meglio una query esplicita che una
-        // regola di sicurezza rimandata.
-        var connection = db.Database.GetDbConnection();
-        var owns = connection.State != System.Data.ConnectionState.Open;
+        var flown = await db.Pireps
+            .Where(p => p.LegId != null
+                        && legIds.Contains(p.LegId.Value)
+                        && p.Status != PirepStatuses.Withdrawn)
+            .Select(p => p.LegId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        if (owns)
-        {
-            await db.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        try
-        {
-            using var command = connection.CreateCommand();
-            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
-            command.CommandText =
-                "SELECT DISTINCT leg_id FROM pirep WHERE status <> 'withdrawn' AND leg_id IN ("
-                + string.Join(',', legIds.Select((_, i) => $"@p{i}")) + ")";
-
-            for (var i = 0; i < legIds.Count; i++)
-            {
-                var parameter = command.CreateParameter();
-                parameter.ParameterName = $"@p{i}";
-                parameter.Value = legIds[i];
-                command.Parameters.Add(parameter);
-            }
-
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                flown.Add(reader.GetInt32(0));
-            }
-        }
-        finally
-        {
-            if (owns)
-            {
-                await db.Database.CloseConnectionAsync().ConfigureAwait(false);
-            }
-        }
-
-        return flown;
+        return [.. flown];
     }
 
     private async Task<Season?> FindSeasonAsync(SeasonPlan plan, CancellationToken cancellationToken)

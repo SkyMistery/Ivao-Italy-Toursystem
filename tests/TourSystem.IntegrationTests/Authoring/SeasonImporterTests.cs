@@ -5,6 +5,7 @@ using TourSystem.Application.Authoring;
 using TourSystem.Application.Authorization;
 using TourSystem.Domain.Entities;
 using TourSystem.Domain.Entities.Authoring;
+using TourSystem.Domain.Entities.Pireps;
 using TourSystem.Infrastructure;
 using TourSystem.Infrastructure.Authoring;
 using TourSystem.Infrastructure.Persistence;
@@ -110,10 +111,17 @@ public sealed class SeasonImporterTests
         var leg = await db.Legs.SingleAsync(l => l.LegNo == 1, Ct);
         db.Users.Add(new AppUser { Vid = 999500, CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync(Ct);
-        // La tabella pirep non e' ancora mappata (arriva con F2): si scrive a mano.
-        await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO pirep (division_id, pilot_vid, leg_id, status, submitted_at, flown_day) VALUES ({division.Id}, 999500, {leg.Id}, 'accepted', NOW(3), CURDATE())",
-            Ct);
+        db.Pireps.Add(new Pirep
+        {
+            DivisionId = division.Id,
+            PilotVid = 999500,
+            LegId = leg.Id,
+            TourId = leg.TourId,
+            Status = PirepStatuses.Accepted,
+            SubmittedAt = DateTime.UtcNow,
+            FlownDay = DateOnly.FromDateTime(DateTime.UtcNow),
+        });
+        await db.SaveChangesAsync(Ct);
 
         // Qualcuno cambia la rotta di una leg che un pilota ha gia' volato.
         var cambiato = Piano(legs: [Leg("prova", 1, "Titolo cambiato"), Leg("prova", 2, "Seconda leg")]);
